@@ -1,60 +1,43 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: light;
-}
-
+:root { color-scheme: light; }
 * { box-sizing: border-box; }
+body { margin: 0; background: #f7f8fa; color: #172033; font-family: Arial, Helvetica, sans-serif; }
 
-body {
-  margin: 0;
-  background: #f7f8fa;
-  color: #172033;
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/* Crosslore dark workspace */
+/* Optional softer midnight theme. Light is the default. */
 .crosslore-dark {
   color-scheme: dark;
   min-height: 100vh;
-  background: #0a1220 !important;
-  color: #e7edf7 !important;
+  background: #172235 !important;
+  color: #e9eef6 !important;
 }
 .crosslore-dark header,
 .crosslore-dark [class*="bg-white"] {
-  background-color: #111d30 !important;
-  color: #e7edf7 !important;
-  border-color: #26364d !important;
+  background-color: #202e43 !important;
+  color: #e9eef6 !important;
+  border-color: #3b4b61 !important;
 }
-.crosslore-dark [class*="bg-[#f6f7f9]"] { background-color: #0a1220 !important; }
+.crosslore-dark [class*="bg-[#f6f7f9]"] { background-color: #172235 !important; }
 .crosslore-dark [class*="bg-slate-50"],
-.crosslore-dark [class*="bg-slate-100"] { background-color: #1a2940 !important; }
-.crosslore-dark [class*="bg-blue-50"] { background-color: #172d4b !important; }
-.crosslore-dark [class*="bg-[#eaf0f7]"] { background-color: #172b45 !important; }
+.crosslore-dark [class*="bg-slate-100"] { background-color: #2b3b52 !important; }
+.crosslore-dark [class*="bg-blue-50"] { background-color: #293f5d !important; }
+.crosslore-dark [class*="bg-[#eaf0f7]"] { background-color: #293b54 !important; }
 .crosslore-dark [class*="border-slate-100"],
-.crosslore-dark [class*="border-slate-200"] { border-color: #293a52 !important; }
+.crosslore-dark [class*="border-slate-200"] { border-color: #3b4b61 !important; }
 .crosslore-dark [class*="text-slate-800"],
 .crosslore-dark [class*="text-slate-700"],
-.crosslore-dark [class*="text-slate-600"] { color: #d2dceb !important; }
+.crosslore-dark [class*="text-slate-600"] { color: #dbe4f0 !important; }
 .crosslore-dark [class*="text-slate-500"],
-.crosslore-dark [class*="text-slate-400"] { color: #91a2ba !important; }
+.crosslore-dark [class*="text-slate-400"] { color: #a9b7ca !important; }
 .crosslore-dark input,
-.crosslore-dark textarea {
-  color: #edf3fc !important;
-  background-color: #0d192a !important;
-}
+.crosslore-dark textarea { color: #f1f5fb !important; background-color: #1b293d !important; }
 .crosslore-dark input::placeholder,
-.crosslore-dark textarea::placeholder { color: #788ba5 !important; }
+.crosslore-dark textarea::placeholder { color: #a0aec1 !important; }
 .crosslore-dark button { transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
-.crosslore-dark button:hover { border-color: #5579a8; }
+.crosslore-dark button:hover { border-color: #7895bc; }
 .crosslore-dark button:focus-visible,
 .crosslore-dark input:focus-visible,
-.crosslore-dark textarea:focus-visible {
-  outline: 2px solid #75a8ee;
-  outline-offset: 2px;
-}
+.crosslore-dark textarea:focus-visible { outline: 2px solid #8db8f1; outline-offset: 2px; }
 .crosslore-dark article,
-.crosslore-dark aside > div {
-  box-shadow: 0 8px 24px rgba(0,0,0,.12);
-}
-.crosslore-dark .bg-gradient-to-r { opacity: .9; }
+.crosslore-dark aside > div { box-shadow: 0 8px 24px rgba(0,0,0,.10); }
+.crosslore-dark .bg-gradient-to-r { opacity: .95; }
