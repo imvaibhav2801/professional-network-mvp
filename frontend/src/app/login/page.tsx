@@ -1,10 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://professional-network-mvp.onrender.com").replace(/\/$/, "");
 
 export default function LoginPage() {
+  const router = useRouter();
   const [mode, setMode] = useState<"register" | "login">("register");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -29,8 +31,15 @@ export default function LoginPage() {
         headers: { Authorization: `Bearer ${data.access_token}` },
       });
       if (!meResponse.ok) throw new Error("Your account was created, but we couldn't load your profile.");
-      const user = await meResponse.json();
-      setMessage(`You're signed in as ${user.email}. Your account is connected to Crosslore.`);
+      const profileResponse = await fetch(`${API}/api/v1/profiles/me`, {
+        headers: { Authorization: `Bearer ${data.access_token}` },
+      });
+      const profile = profileResponse.ok ? await profileResponse.json() : null;
+      if (!profile || !profile.industry || !profile.role) {
+        router.push("/onboarding");
+      } else {
+        router.push("/");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to connect to Crosslore.");
     } finally {
