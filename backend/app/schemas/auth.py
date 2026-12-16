@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 import re
 
 class RegisterInput(BaseModel):
@@ -25,3 +25,4 @@ class TokenOutput(BaseModel):
 class UserOutput(BaseModel):
     id: int
     email: str
+    model_config = ConfigDict(from_attributes=True)
