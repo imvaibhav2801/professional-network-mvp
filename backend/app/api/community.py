@@ -102,3 +102,26 @@ def report_user(target_id: int, payload: dict = Body(...), user: User = Depends(
     report = Report(reporter_id=user.id, reported_user_id=target_id, reason=reason[:80], details=str(payload.get("details", ""))[:1000])
     db.add(report); db.commit()
     return {"status": "submitted"}
+
+@router.get("/messages/{other_user_id}")
+def conversation(other_user_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Message
+    if not db.get(User, other_user_id): raise HTTPException(404, "User not found")
+    rows = db.scalars(select(Message).where(((Message.sender_id == user.id) & (Message.receiver_id == other_user_id)) | ((Message.sender_id == other_user_id) & (Message.receiver_id == user.id))).order_by(Message.created_at.asc()).limit(300)).all()
+    for item in rows:
+        if item.receiver_id == user.id: item.is_read = True
+    db.commit()
+    return [{"id": m.id, "sender_id": m.sender_id, "receiver_id": m.receiver_id, "body": m.body, "is_read": m.is_read, "created_at": m.created_at} for m in rows]
+
+@router.post("/messages/{other_user_id}", status_code=201)
+def send_message(other_user_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Message
+    if other_user_id == user.id or not db.get(User, other_user_id): raise HTTPException(404, "Recipient not found")
+    blocked = db.scalar(select(Block).where(((Block.blocker_id == other_user_id) & (Block.blocked_id == user.id)) | ((Block.blocker_id == user.id) & (Block.blocked_id == other_user_id))))
+    if blocked: raise HTTPException(403, "Messaging is unavailable for this user")
+    body = str(payload.get("body", "")).strip()
+    if not body or len(body) > 4000: raise HTTPException(422, "Message must contain 1–4000 characters")
+    item = Message(sender_id=user.id, receiver_id=other_user_id, body=body)
+    db.add(item); notify(db, other_user_id, "message", "You received a new message.")
+    db.commit(); db.refresh(item)
+    return {"id": item.id, "body": item.body, "created_at": item.created_at}
