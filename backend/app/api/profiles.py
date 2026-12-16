@@ -82,3 +82,9 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
         ranked.append((score, candidate, "; ".join(why) or "Explore a new professional perspective"))
     ranked.sort(key=lambda item: item[0], reverse=True)
     return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why} for score, p, why in ranked[:limit]]
+
+@router.get("/{profile_id}", response_model=ProfileRead)
+def public_profile(profile_id: int, db: Session = Depends(get_db)):
+    profile = db.get(Profile, profile_id)
+    if not profile: raise HTTPException(404, "Profile not found")
+    return serialize(profile)
