@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 10080
     frontend_url: str = "http://localhost:3000"
+    gemini_api_key: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
