@@ -1,12 +1,15 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 class Settings(BaseSettings):
     app_env: str = "development"
-    app_name: str = "Professional Network API"
+    app_name: str = "Crosslore API"
     api_v1_prefix: str = "/api/v1"
+    database_url: str = "sqlite:///./crosslore.db"
+    jwt_secret: str = "change-this-development-secret-before-deploying"
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 10080
+    frontend_url: str = "http://localhost:3000"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
 
 settings = Settings()
