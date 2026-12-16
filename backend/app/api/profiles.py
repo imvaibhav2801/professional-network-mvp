@@ -46,3 +46,39 @@ def discover_profiles(q: str | None = Query(default=None, max_length=100), indus
     if industry:
         statement = statement.where(Profile.industry.ilike(f"%{industry.strip()}%"))
     return [serialize(p) for p in db.scalars(statement.order_by(Profile.updated_at.desc()).limit(limit)).all()]
+
+@router.get("/recommendations/me")
+def recommended_people(user: User = Depends(get_current_user), db: Session = Depends(get_db), limit: int = Query(default=12, ge=1, le=50)):
+    mine = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not mine:
+        raise HTTPException(404, "Complete your profile to get recommendations")
+    my_skills = {x.lower() for x in json.loads(mine.skills or "[]")}
+    my_interests = {x.lower() for x in json.loads(mine.interests or "[]")}
+    my_goals = {x.lower() for x in json.loads(mine.collaboration_goals or "[]")}
+    blocked_ids = set()
+    from app.models import Block
+    blocked_ids.update(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
+    blocked_ids.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
+    candidates = db.scalars(select(Profile).where(Profile.user_id != user.id)).all()
+    ranked = []
+    for candidate in candidates:
+        if candidate.user_id in blocked_ids: continue
+        skills = {x.lower() for x in json.loads(candidate.skills or "[]")}
+        interests = {x.lower() for x in json.loads(candidate.interests or "[]")}
+        goals = {x.lower() for x in json.loads(candidate.collaboration_goals or "[]")}
+        shared = my_interests & interests
+        complementary = my_goals & goals
+        overlap = my_skills & skills
+        score = len(shared) * 3 + len(complementary) * 2 + len(overlap)
+        if mine.industry and candidate.industry and mine.industry.lower() != candidate.industry.lower():
+            score += 2
+        if mine.location and candidate.location and mine.location.lower() == candidate.location.lower():
+            score += 1
+        why = []
+        if shared: why.append("shared interests: " + ", ".join(sorted(shared)[:3]))
+        if complementary: why.append("similar collaboration goals")
+        if mine.industry and candidate.industry and mine.industry.lower() != candidate.industry.lower():
+            why.append("brings a perspective from a different industry")
+        ranked.append((score, candidate, "; ".join(why) or "Explore a new professional perspective"))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why} for score, p, why in ranked[:limit]]
