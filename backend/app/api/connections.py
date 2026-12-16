@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import ConnectionRequest, User
+from app.models import ConnectionRequest, Notification, User
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
@@ -33,6 +33,7 @@ def send_request(payload: ConnectionCreate, user: User = Depends(get_current_use
         raise HTTPException(status_code=409, detail="A connection request already exists")
     row = ConnectionRequest(sender_id=user.id, receiver_id=payload.receiver_id, message=payload.message)
     db.add(row)
+    db.add(Notification(user_id=payload.receiver_id, kind="connection", message="You received a new connection request."))
     try:
         db.commit()
     except IntegrityError:
