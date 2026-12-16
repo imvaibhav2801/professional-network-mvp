@@ -1,0 +1,104 @@
+from datetime import datetime, timezone
+import json
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.api.deps import get_current_user
+from app.db import get_db
+from app.models import Block, Event, EventRSVP, MentorshipRequest, Notification, Post, Project, Report, User
+
+router = APIRouter(tags=["community"])
+
+def notify(db: Session, user_id: int, kind: str, message: str):
+    db.add(Notification(user_id=user_id, kind=kind, message=message))
+
+@router.get("/posts")
+def list_posts(limit: int = Query(30, ge=1, le=100), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Post).order_by(Post.created_at.desc()).limit(limit)).all()
+    output = []
+    for post in rows:
+        user = db.get(User, post.author_id)
+        profile = user.profile if user else None
+        output.append({"id": post.id, "body": post.body, "topic": post.topic, "created_at": post.created_at, "author": {"id": post.author_id, "name": profile.display_name if profile else user.email, "headline": profile.headline if profile else ""}})
+    return output
+
+@router.post("/posts", status_code=201)
+def create_post(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    body = str(payload.get("body", "")).strip()
+    if not body or len(body) > 4000:
+        raise HTTPException(422, "Post must contain 1–4000 characters")
+    post = Post(author_id=user.id, body=body, topic=str(payload.get("topic", ""))[:100])
+    db.add(post); db.commit(); db.refresh(post)
+    return {"id": post.id, "body": post.body, "topic": post.topic, "created_at": post.created_at}
+
+@router.get("/events")
+def list_events(db: Session = Depends(get_db)):
+    return [{"id": e.id, "title": e.title, "description": e.description, "topic": e.topic, "location": e.location, "starts_at": e.starts_at, "host_id": e.host_id} for e in db.scalars(select(Event).order_by(Event.created_at.desc())).all()]
+
+@router.post("/events", status_code=201)
+def create_event(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    title = str(payload.get("title", "")).strip()
+    if not title or len(title) > 160: raise HTTPException(422, "Event title is required")
+    event = Event(host_id=user.id, title=title, description=str(payload.get("description", ""))[:3000], topic=str(payload.get("topic", ""))[:100], location=str(payload.get("location", "Online"))[:160], starts_at=str(payload.get("starts_at", ""))[:40])
+    db.add(event); db.commit(); db.refresh(event)
+    return {"id": event.id, "title": event.title}
+
+@router.post("/events/{event_id}/rsvp")
+def rsvp_event(event_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    event = db.get(Event, event_id)
+    if not event: raise HTTPException(404, "Event not found")
+    existing = db.scalar(select(EventRSVP).where(EventRSVP.event_id == event_id, EventRSVP.user_id == user.id))
+    if existing: db.delete(existing); result = "cancelled"
+    else: db.add(EventRSVP(event_id=event_id, user_id=user.id)); result = "joined"
+    db.commit()
+    return {"status": result}
+
+@router.get("/projects")
+def list_projects(db: Session = Depends(get_db)):
+    return [{"id": p.id, "title": p.title, "description": p.description, "skills_needed": json.loads(p.skills_needed or "[]"), "status": p.status, "owner_id": p.owner_id} for p in db.scalars(select(Project).order_by(Project.created_at.desc())).all()]
+
+@router.post("/projects", status_code=201)
+def create_project(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    title = str(payload.get("title", "")).strip()
+    if not title or len(title) > 160: raise HTTPException(422, "Project title is required")
+    skills = payload.get("skills_needed", [])
+    if not isinstance(skills, list): raise HTTPException(422, "skills_needed must be a list")
+    project = Project(owner_id=user.id, title=title, description=str(payload.get("description", ""))[:3000], skills_needed=json.dumps([str(x)[:60] for x in skills[:30]]))
+    db.add(project); db.commit(); db.refresh(project)
+    return {"id": project.id, "title": project.title}
+
+@router.post("/mentorship/{mentor_id}", status_code=201)
+def request_mentorship(mentor_id: int, payload: dict = Body(default={}), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if mentor_id == user.id or not db.get(User, mentor_id): raise HTTPException(404, "Mentor not found")
+    request = MentorshipRequest(requester_id=user.id, mentor_id=mentor_id, message=str(payload.get("message", ""))[:1000])
+    db.add(request); notify(db, mentor_id, "mentorship", "You received a mentorship request.")
+    db.commit(); db.refresh(request)
+    return {"id": request.id, "status": request.status}
+
+@router.get("/notifications")
+def list_notifications(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Notification).where(Notification.user_id == user.id).order_by(Notification.created_at.desc()).limit(100)).all()
+    return [{"id": n.id, "kind": n.kind, "message": n.message, "is_read": n.is_read, "created_at": n.created_at} for n in rows]
+
+@router.patch("/notifications/{notification_id}/read")
+def read_notification(notification_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = db.get(Notification, notification_id)
+    if not item or item.user_id != user.id: raise HTTPException(404, "Notification not found")
+    item.is_read = True; db.commit()
+    return {"status": "read"}
+
+@router.post("/safety/block/{target_id}")
+def block_user(target_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if target_id == user.id or not db.get(User, target_id): raise HTTPException(404, "User not found")
+    existing = db.scalar(select(Block).where(Block.blocker_id == user.id, Block.blocked_id == target_id))
+    if not existing: db.add(Block(blocker_id=user.id, blocked_id=target_id)); db.commit()
+    return {"status": "blocked"}
+
+@router.post("/safety/report/{target_id}", status_code=201)
+def report_user(target_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if target_id == user.id or not db.get(User, target_id): raise HTTPException(404, "User not found")
+    reason = str(payload.get("reason", "")).strip()
+    if not reason: raise HTTPException(422, "A report reason is required")
+    report = Report(reporter_id=user.id, reported_user_id=target_id, reason=reason[:80], details=str(payload.get("details", ""))[:1000])
+    db.add(report); db.commit()
+    return {"status": "submitted"}
