@@ -30,7 +30,7 @@ def create_tables():
     if settings.app_env == "production":
         if settings.jwt_secret == "change-this-development-secret-before-deploying":
             raise RuntimeError("Set a unique JWT_SECRET before running in production")
-        if not settings.database_url.startswith(("postgresql://", "postgresql+psycopg://")):
+        if not settings.database_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
             raise RuntimeError("Production must use PostgreSQL; configure DATABASE_URL")
     # Lightweight MVP bootstrap. Use Alembic migrations before production scale.
     Base.metadata.create_all(bind=engine)
