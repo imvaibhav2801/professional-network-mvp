@@ -1,25 +1,34 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
 from app.core.config import settings
+from app.db import Base, engine
 from app.api.health import router as health_router
+from app.api.auth import router as auth_router
 from app.api.profiles import router as profiles_router
+from app.api.connections import router as connections_router
+import app.models  # noqa: F401 - registers ORM models with Base.metadata
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+app = FastAPI(title=settings.app_name, version="0.2.0", description="Crosslore professional discovery and collaboration API")
 
-# Development origins only. Replace with deployed frontend origins before production.
+origins = list({settings.frontend_url, "http://localhost:3000", "http://127.0.0.1:3000"})
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(profiles_router, prefix=settings.api_v1_prefix)
+app.include_router(connections_router, prefix=settings.api_v1_prefix)
 
+@app.on_event("startup")
+def create_tables():
+    # Lightweight MVP bootstrap. Use Alembic migrations before production scale.
+    Base.metadata.create_all(bind=engine)
 
 @app.get("/")
 def root():
-    return {"message": "Professional Network API", "docs": "/docs"}
+    return {"message": "Crosslore API", "version": "0.2.0", "docs": "/docs"}
