@@ -165,3 +165,40 @@ def join_group(group_id: int, user: User = Depends(get_current_user), db: Sessio
     db.commit()
     count = db.query(GroupMember).filter(GroupMember.group_id == group_id).count()
     return {"status": status, "members": count}
+
+
+@router.get("/groups/{group_id}/messages")
+def list_group_messages(group_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import GroupMessage
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found.")
+    member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not member:
+        raise HTTPException(403, "Join this group to view its conversation.")
+    rows = db.scalars(select(GroupMessage).where(GroupMessage.group_id == group_id).order_by(GroupMessage.created_at.asc()).limit(300)).all()
+    output = []
+    for message in rows:
+        sender = db.get(User, message.sender_id)
+        profile = sender.profile if sender else None
+        output.append({"id": message.id, "sender_id": message.sender_id, "sender_name": profile.display_name if profile else (sender.email if sender else "Member"), "body": message.body, "created_at": message.created_at})
+    return output
+
+@router.post("/groups/{group_id}/messages", status_code=201)
+def send_group_message(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import GroupMessage
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found.")
+    member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not member:
+        raise HTTPException(403, "Join this group before sending messages.")
+    body = str(payload.get("body", "")).strip()
+    if not body or len(body) > 4000:
+        raise HTTPException(422, "Message must contain 1–4000 characters.")
+    message = GroupMessage(group_id=group_id, sender_id=user.id, body=body)
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+    profile = user.profile
+    return {"id": message.id, "sender_id": user.id, "sender_name": profile.display_name if profile else user.email, "body": message.body, "created_at": message.created_at}
