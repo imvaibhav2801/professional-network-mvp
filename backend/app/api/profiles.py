@@ -91,6 +91,44 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
     ranked.sort(key=lambda item: item[0], reverse=True)
     return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why} for score, p, why in ranked[:limit]]
 
+
+@router.get("/nearby/me")
+def nearby_profiles(
+    location: str = Query(default="", max_length=120),
+    q: str | None = Query(default=None, max_length=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    mine = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    search_location = location.strip() or (mine.location.strip() if mine else "")
+    if len(search_location) < 2:
+        raise HTTPException(400, "Add an approximate area or city to your profile, or enter a location to search.")
+    blocked_ids = set()
+    from app.models import Block
+    blocked_ids.update(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
+    blocked_ids.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
+    statement = select(Profile).where(
+        Profile.user_id != user.id,
+        Profile.location.ilike(f"%{search_location}%"),
+        Profile.location != "",
+    )
+    rows = db.scalars(statement.order_by(Profile.updated_at.desc()).limit(100)).all()
+    needle = (q or "").strip().lower()
+    result = []
+    for profile in rows:
+        if profile.user_id in blocked_ids:
+            continue
+        data = serialize(profile)
+        if needle and needle not in " ".join([
+            data["display_name"], data["headline"], data["industry"], data["role"],
+            " ".join(data["skills"]), " ".join(data["interests"])
+        ]).lower():
+            continue
+        data["match_score"] = 0
+        data["match_reason"] = f"Has listed {profile.location} as their area"
+        result.append(data)
+    return result
+
 @router.get("/{profile_id}", response_model=ProfileRead)
 def public_profile(profile_id: int, db: Session = Depends(get_db)):
     profile = db.get(Profile, profile_id)
