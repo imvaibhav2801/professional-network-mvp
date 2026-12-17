@@ -125,3 +125,49 @@ def reputation(user: User=Depends(get_current_user), db: Session=Depends(get_db)
     mentorship=db.scalar(select(func.count(MentorshipRequest.id)).where(MentorshipRequest.requester_id==user.id, MentorshipRequest.status=="accepted")) or 0
     events=db.scalar(select(func.count(Event.id)).where(Event.host_id==user.id)) or 0
     return {"contributions":{"posts":posts,"projects":projects,"mentorships_started":mentorship,"events_hosted":events},"note":"Contribution signals are descriptive, not a popularity score."}
+
+
+class WorkspaceProjectInput(BaseModel):
+    title: str = Field(min_length=3, max_length=160)
+    description: str = Field(default="", max_length=2000)
+    skills_needed: list[str] = Field(default_factory=list, max_length=20)
+
+class WorkspaceTaskInput(BaseModel):
+    project_id: int
+    title: str = Field(min_length=2, max_length=180)
+    description: str = Field(default="", max_length=1000)
+    due_date: str = Field(default="", max_length=40)
+
+class WorkspaceTaskUpdate(BaseModel):
+    status: str = Field(pattern="^(todo|in_progress|done)$")
+
+@router.post("/workspace/projects")
+def create_workspace_project(payload: WorkspaceProjectInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project=Project(owner_id=user.id,title=payload.title,description=payload.description,skills_needed=json.dumps(payload.skills_needed))
+    db.add(project); db.commit(); db.refresh(project)
+    return {"id":project.id,"title":project.title,"description":project.description,"skills_needed":payload.skills_needed,"status":project.status}
+
+@router.get("/workspace/projects")
+def list_workspace_projects(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    projects=db.scalars(select(Project).where(Project.owner_id==user.id).order_by(Project.created_at.desc())).all()
+    return [{"id":p.id,"title":p.title,"description":p.description,"skills_needed":json.loads(p.skills_needed or "[]"),"status":p.status} for p in projects]
+
+@router.post("/workspace/tasks")
+def create_workspace_task(payload: WorkspaceTaskInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project=db.scalar(select(Project).where(Project.id==payload.project_id,Project.owner_id==user.id))
+    if not project: raise HTTPException(404,"Workspace project not found.")
+    task=WorkspaceTask(project_id=project.id,owner_id=user.id,title=payload.title,description=payload.description,due_date=payload.due_date)
+    db.add(task); db.commit(); db.refresh(task)
+    return {"id":task.id,"project_id":task.project_id,"title":task.title,"description":task.description,"status":task.status,"due_date":task.due_date}
+
+@router.get("/workspace/tasks")
+def list_workspace_tasks(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    tasks=db.scalars(select(WorkspaceTask).where(WorkspaceTask.owner_id==user.id).order_by(WorkspaceTask.created_at.desc())).all()
+    return [{"id":t.id,"project_id":t.project_id,"title":t.title,"description":t.description,"status":t.status,"due_date":t.due_date} for t in tasks]
+
+@router.patch("/workspace/tasks/{task_id}")
+def update_workspace_task(task_id: int, payload: WorkspaceTaskUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    task=db.scalar(select(WorkspaceTask).where(WorkspaceTask.id==task_id,WorkspaceTask.owner_id==user.id))
+    if not task: raise HTTPException(404,"Task not found.")
+    task.status=payload.status; db.commit(); db.refresh(task)
+    return {"id":task.id,"status":task.status}
