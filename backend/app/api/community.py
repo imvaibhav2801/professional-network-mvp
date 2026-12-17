@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
 from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Post, Project, Report, User
+from app.services.reputation import award_points
 
 router = APIRouter(tags=["community"])
 
@@ -28,7 +29,9 @@ def create_post(payload: dict = Body(...), user: User = Depends(get_current_user
     if not body or len(body) > 4000:
         raise HTTPException(422, "Post must contain 1–4000 characters")
     post = Post(author_id=user.id, body=body, topic=str(payload.get("topic", ""))[:100])
-    db.add(post); db.commit(); db.refresh(post)
+    db.add(post); db.flush()
+    award_points(db, user.id, "post:daily:" + datetime.now(timezone.utc).date().isoformat(), 3, "Shared a professional post")
+    db.commit(); db.refresh(post)
     return {"id": post.id, "body": post.body, "topic": post.topic, "created_at": post.created_at}
 
 @router.get("/events")
@@ -123,6 +126,7 @@ def send_message(other_user_id: int, payload: dict = Body(...), user: User = Dep
     if not body or len(body) > 4000: raise HTTPException(422, "Message must contain 1–4000 characters")
     item = Message(sender_id=user.id, receiver_id=other_user_id, body=body)
     db.add(item); notify(db, other_user_id, "message", "You received a new message.")
+    award_points(db, user.id, f"conversation:first:{min(user.id, other_user_id)}:{max(user.id, other_user_id)}", 5, "Started a professional conversation")
     db.commit(); db.refresh(item)
     return {"id": item.id, "body": item.body, "created_at": item.created_at}
 
@@ -161,6 +165,7 @@ def join_group(group_id: int, user: User = Depends(get_current_user), db: Sessio
         status = "left"
     else:
         db.add(GroupMember(group_id=group_id, user_id=user.id))
+        award_points(db, user.id, f"group:join:{group_id}", 3, "Joined a professional community")
         status = "joined"
     db.commit()
     count = db.query(GroupMember).filter(GroupMember.group_id == group_id).count()
@@ -198,6 +203,7 @@ def send_group_message(group_id: int, payload: dict = Body(...), user: User = De
         raise HTTPException(422, "Message must contain 1–4000 characters.")
     message = GroupMessage(group_id=group_id, sender_id=user.id, body=body)
     db.add(message)
+    award_points(db, user.id, "group:chat:" + str(group_id) + ":" + datetime.now(timezone.utc).date().isoformat(), 2, "Contributed to a group discussion")
     db.commit()
     db.refresh(message)
     profile = user.profile
@@ -232,6 +238,7 @@ def create_meeting(payload: dict = Body(...), user: User = Depends(get_current_u
     meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url[:500])
     db.add(meeting)
     db.flush()
+    award_points(db, user.id, f"meeting:host:{meeting.id}", 5, "Organised a professional meeting")
     for raw_id in set(invitees):
         try:
             invitee_id = int(raw_id)
