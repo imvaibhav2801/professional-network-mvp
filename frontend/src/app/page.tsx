@@ -26,13 +26,14 @@ return <main className={(theme==="dark"?"crosslore-dark ":"")+"min-h-screen bg-[
 <button onClick={()=>setTab("Events")} className={`shrink-0 border-b-2 px-4 py-3 transition ${tab==="Events"?"border-[#315b86] text-[#23496f]":"border-transparent hover:text-slate-900"}`}>Events</button>
 <button onClick={()=>setTab("My network")} className={`shrink-0 border-b-2 px-4 py-3 transition ${tab==="My network"?"border-[#315b86] text-[#23496f]":"border-transparent hover:text-slate-900"}`}>My network</button>
 <a href="/messages" className="shrink-0 border-b-2 border-transparent px-4 py-3 hover:text-slate-900">Messages</a>
-<details className="group relative shrink-0"><summary className="flex cursor-pointer list-none items-center gap-2 border-b-2 border-transparent px-4 py-3 hover:text-slate-900">AI tools <span className="text-[10px]">⌄</span></summary><div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-<a href="/ai-networking" className="block rounded-lg px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">AI Discovery <span className="mt-1 block font-normal text-slate-400">Find people with complementary expertise</span></a>
-<a href="/ai-profile" className="block rounded-lg px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Profile Coach <span className="mt-1 block font-normal text-slate-400">Improve your professional profile</span></a>
-<a href="/ai-collaboration" className="block rounded-lg px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Collaboration Studio <span className="mt-1 block font-normal text-slate-400">Shape an idea into a plan</span></a>
-<a href="/perspective-lab" className="block rounded-lg px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Perspective Lab <span className="mt-1 block font-normal text-slate-400">Explore a challenge through other fields</span></a>
-<a href="/crosslore-next" className="block rounded-lg px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Crosslore Next <span className="mt-1 block font-normal text-slate-400">Your growth and opportunity hub</span></a>
-</div></details>
+<div className="flex shrink-0 items-center gap-1 border-l border-slate-200 pl-2">
+<span className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#315b86]">AI</span>
+<a href="/ai-networking" className="shrink-0 rounded-lg bg-[#edf3fa] px-3 py-2 text-xs font-semibold text-[#244b7c] hover:bg-[#dfeaf6]">Discovery</a>
+<a href="/ai-profile" className="shrink-0 rounded-lg bg-[#edf3fa] px-3 py-2 text-xs font-semibold text-[#244b7c] hover:bg-[#dfeaf6]">Profile Coach</a>
+<a href="/ai-collaboration" className="shrink-0 rounded-lg bg-[#edf3fa] px-3 py-2 text-xs font-semibold text-[#244b7c] hover:bg-[#dfeaf6]">Collaboration Studio</a>
+<a href="/perspective-lab" className="shrink-0 rounded-lg bg-[#edf3fa] px-3 py-2 text-xs font-semibold text-[#244b7c] hover:bg-[#dfeaf6]">Perspective Lab</a>
+<a href="/crosslore-next" className="shrink-0 rounded-lg bg-[#1d3d60] px-3 py-2 text-xs font-semibold text-white hover:bg-[#294f78]">Crosslore Next</a>
+</div>
 <a href="/notifications" className="ml-auto shrink-0 px-4 py-3 text-slate-500 hover:text-slate-900">Updates</a>
 </nav></div></header>
 <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-7 lg:grid-cols-[210px_minmax(420px,1fr)_270px]">
