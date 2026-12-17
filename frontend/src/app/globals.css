@@ -1,43 +1,9 @@
 @import "tailwindcss";
-
-:root { color-scheme: light; }
-* { box-sizing: border-box; }
-body { margin: 0; background: #f7f8fa; color: #172033; font-family: Arial, Helvetica, sans-serif; }
-
-/* Optional softer midnight theme. Light is the default. */
-.crosslore-dark {
-  color-scheme: dark;
-  min-height: 100vh;
-  background: #172235 !important;
-  color: #e9eef6 !important;
-}
-.crosslore-dark header,
-.crosslore-dark [class*="bg-white"] {
-  background-color: #202e43 !important;
-  color: #e9eef6 !important;
-  border-color: #3b4b61 !important;
-}
-.crosslore-dark [class*="bg-[#f6f7f9]"] { background-color: #172235 !important; }
-.crosslore-dark [class*="bg-slate-50"],
-.crosslore-dark [class*="bg-slate-100"] { background-color: #2b3b52 !important; }
-.crosslore-dark [class*="bg-blue-50"] { background-color: #293f5d !important; }
-.crosslore-dark [class*="bg-[#eaf0f7]"] { background-color: #293b54 !important; }
-.crosslore-dark [class*="border-slate-100"],
-.crosslore-dark [class*="border-slate-200"] { border-color: #3b4b61 !important; }
-.crosslore-dark [class*="text-slate-800"],
-.crosslore-dark [class*="text-slate-700"],
-.crosslore-dark [class*="text-slate-600"] { color: #dbe4f0 !important; }
-.crosslore-dark [class*="text-slate-500"],
-.crosslore-dark [class*="text-slate-400"] { color: #a9b7ca !important; }
-.crosslore-dark input,
-.crosslore-dark textarea { color: #f1f5fb !important; background-color: #1b293d !important; }
-.crosslore-dark input::placeholder,
-.crosslore-dark textarea::placeholder { color: #a0aec1 !important; }
-.crosslore-dark button { transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
-.crosslore-dark button:hover { border-color: #7895bc; }
-.crosslore-dark button:focus-visible,
-.crosslore-dark input:focus-visible,
-.crosslore-dark textarea:focus-visible { outline: 2px solid #8db8f1; outline-offset: 2px; }
-.crosslore-dark article,
-.crosslore-dark aside > div { box-shadow: 0 8px 24px rgba(0,0,0,.10); }
-.crosslore-dark .bg-gradient-to-r { opacity: .95; }
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#f4f6f9;color:#1c2939;font-family:Arial,Helvetica,sans-serif}
+button,a,input,textarea,select{transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #86a7c8;outline-offset:2px}
+.cl-shell{padding-bottom:76px}
+@media(min-width:1024px){.cl-shell{padding-bottom:0}}
