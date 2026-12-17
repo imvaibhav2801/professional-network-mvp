@@ -202,3 +202,59 @@ def send_group_message(group_id: int, payload: dict = Body(...), user: User = De
     db.refresh(message)
     profile = user.profile
     return {"id": message.id, "sender_id": user.id, "sender_name": profile.display_name if profile else user.email, "body": message.body, "created_at": message.created_at}
+
+
+@router.get("/meetings")
+def list_meetings(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Meeting, MeetingInvite
+    hosted = db.scalars(select(Meeting).where(Meeting.host_id == user.id)).all()
+    invites = db.scalars(select(MeetingInvite).where(MeetingInvite.invitee_id == user.id)).all()
+    meeting_ids = {item.meeting_id for item in invites}
+    invited = db.scalars(select(Meeting).where(Meeting.id.in_(meeting_ids))).all() if meeting_ids else []
+    meetings = {item.id: item for item in [*hosted, *invited]}
+    return [{"id": m.id, "title": m.title, "description": m.description, "starts_at": m.starts_at, "room_url": m.room_url, "host_id": m.host_id, "hosted_by_me": m.host_id == user.id, "invite_status": next((i.status for i in invites if i.meeting_id == m.id), "host" if m.host_id == user.id else "pending")} for m in sorted(meetings.values(), key=lambda x: x.starts_at)]
+
+@router.post("/meetings", status_code=201)
+def create_meeting(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Meeting, MeetingInvite
+    title = str(payload.get("title", "")).strip()
+    starts_at = str(payload.get("starts_at", "")).strip()
+    room_url = str(payload.get("room_url", "")).strip()
+    invitees = payload.get("invitee_ids", [])
+    if not title or len(title) > 160:
+        raise HTTPException(422, "Meeting title is required (maximum 160 characters).")
+    if not starts_at:
+        raise HTTPException(422, "Choose a meeting date and time.")
+    if not room_url.startswith("https://meet.jit.si/"):
+        raise HTTPException(422, "Use a valid Crosslore meeting room link.")
+    if not isinstance(invitees, list) or len(invitees) > 50:
+        raise HTTPException(422, "Invite up to 50 members.")
+    meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url[:500])
+    db.add(meeting)
+    db.flush()
+    for raw_id in set(invitees):
+        try:
+            invitee_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if invitee_id == user.id or not db.get(User, invitee_id):
+            continue
+        db.add(MeetingInvite(meeting_id=meeting.id, invitee_id=invitee_id))
+        notify(db, invitee_id, "meeting", f"You were invited to: {title[:220]}")
+    db.commit()
+    db.refresh(meeting)
+    return {"id": meeting.id, "title": meeting.title, "starts_at": meeting.starts_at, "room_url": meeting.room_url}
+
+@router.post("/meetings/{meeting_id}/respond")
+def respond_to_meeting(meeting_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Meeting, MeetingInvite
+    meeting = db.get(Meeting, meeting_id)
+    invite = db.scalar(select(MeetingInvite).where(MeetingInvite.meeting_id == meeting_id, MeetingInvite.invitee_id == user.id))
+    if not meeting or not invite:
+        raise HTTPException(404, "Meeting invitation not found.")
+    status = str(payload.get("status", "")).lower()
+    if status not in {"accepted", "declined"}:
+        raise HTTPException(422, "Choose accepted or declined.")
+    invite.status = status
+    db.commit()
+    return {"status": invite.status}
