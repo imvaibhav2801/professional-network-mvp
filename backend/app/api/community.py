@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import Block, Event, EventRSVP, MentorshipRequest, Notification, Post, Project, Report, User
+from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Post, Project, Report, User
 
 router = APIRouter(tags=["community"])
 
@@ -125,3 +125,43 @@ def send_message(other_user_id: int, payload: dict = Body(...), user: User = Dep
     db.add(item); notify(db, other_user_id, "message", "You received a new message.")
     db.commit(); db.refresh(item)
     return {"id": item.id, "body": item.body, "created_at": item.created_at}
+
+
+@router.get("/groups")
+def list_groups(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    groups = db.scalars(select(Group).order_by(Group.created_at.desc())).all()
+    result = []
+    for group in groups:
+        count = db.query(GroupMember).filter(GroupMember.group_id == group.id).count()
+        membership = db.scalar(select(GroupMember).where(GroupMember.group_id == group.id, GroupMember.user_id == user.id))
+        result.append({"id": group.id, "name": group.name, "description": group.description, "category": group.category, "owner_id": group.owner_id, "members": count, "joined": membership is not None})
+    return result
+
+@router.post("/groups", status_code=201)
+def create_group(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    name = str(payload.get("name", "")).strip()
+    if not name or len(name) > 100:
+        raise HTTPException(422, "Group name is required (maximum 100 characters).")
+    group = Group(owner_id=user.id, name=name, description=str(payload.get("description", ""))[:2000], category=str(payload.get("category", "Community"))[:80])
+    db.add(group)
+    db.flush()
+    db.add(GroupMember(group_id=group.id, user_id=user.id, role="owner"))
+    db.commit()
+    db.refresh(group)
+    return {"id": group.id, "name": group.name, "description": group.description, "category": group.category, "owner_id": group.owner_id, "members": 1, "joined": True}
+
+@router.post("/groups/{group_id}/join")
+def join_group(group_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found.")
+    membership = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if membership:
+        db.delete(membership)
+        status = "left"
+    else:
+        db.add(GroupMember(group_id=group_id, user_id=user.id))
+        status = "joined"
+    db.commit()
+    count = db.query(GroupMember).filter(GroupMember.group_id == group_id).count()
+    return {"status": status, "members": count}
