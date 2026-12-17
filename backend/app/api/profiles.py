@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
 from app.models import Profile, User
+from app.services.reputation import award_points, reputation_summary
 from app.schemas.profile import ProfileCreate, ProfileRead
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
@@ -33,9 +34,16 @@ def update_my_profile(payload: ProfileCreate, user: User = Depends(get_current_u
         db.add(profile)
     for key, value in payload.model_dump().items():
         setattr(profile, key, json.dumps(value) if isinstance(value, list) else value)
+    db.flush()
+    if profile.headline and profile.about and json.loads(profile.skills or "[]") and json.loads(profile.interests or "[]"):
+        award_points(db, user.id, "profile:complete", 20, "Completed your professional profile")
     db.commit()
     db.refresh(profile)
     return serialize(profile)
+
+@router.get("/reputation/me")
+def my_reputation(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return reputation_summary(db, user.id)
 
 @router.get("/", response_model=list[ProfileRead])
 def discover_profiles(q: str | None = Query(default=None, max_length=100), industry: str | None = Query(default=None, max_length=80), limit: int = Query(default=30, ge=1, le=100), db: Session = Depends(get_db)):
