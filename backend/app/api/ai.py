@@ -222,3 +222,44 @@ async def collaboration_plan(payload: CollaborationPlanRequest, user: User = Dep
         ],
         "opening_message": f"Hi {other_data['display_name']}, I was looking at your work and wondered whether our perspectives could connect around {payload.idea}. I'm exploring this with an aim of {payload.outcome.lower()}. Would you be open to a short conversation to see if there's a useful overlap?",
     }
+
+
+class PerspectiveLabRequest(BaseModel):
+    challenge: str = Field(min_length=10, max_length=1200)
+    field: str = Field(default="Any industry", max_length=100)
+
+@router.post("/perspective-lab")
+async def perspective_lab(payload: PerspectiveLabRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not profile:
+        raise HTTPException(400, "Complete your profile first.")
+    person = unpack(profile)
+    prompt = (
+        "You are Crosslore Perspective Lab, an interdisciplinary problem-solving facilitator. "
+        "Help the user see a challenge through genuinely different industry lenses. Do not give generic advice, "
+        "do not invent facts, and do not frame this as recruitment. Return valid JSON with keys: "
+        "reframe (string, insightful restatement), lenses (array of exactly 4 objects with industry, perspective, "
+        "practical_experiment), people_to_meet (array of 3 objects with expertise, why_they_help, question_to_ask), "
+        "next_move (string, one concrete action). Keep every item specific to the challenge. "
+        "Challenge: " + payload.challenge + ". Preferred lens: " + payload.field +
+        ". User context: " + json.dumps(person, ensure_ascii=False)
+    )
+    result = await gemini_json(prompt)
+    if isinstance(result, dict) and all(k in result for k in ("reframe", "lenses", "people_to_meet", "next_move")):
+        return {**result, "mode": "gemini-ai"}
+    return {
+        "mode": "guided-fallback",
+        "reframe": "Treat this as a system-design challenge: understand the people involved, the incentives shaping behaviour, and the smallest change that could improve the outcome.",
+        "lenses": [
+            {"industry": "Product design", "perspective": "Start with the people experiencing the problem. Map their journey and identify the moment where friction is highest.", "practical_experiment": "Interview five people who experience the problem and sketch the current journey."},
+            {"industry": "Operations", "perspective": "Look for hand-offs, bottlenecks and repeated work that make the problem harder to solve.", "practical_experiment": "Map the process from start to finish and measure where delays or errors appear."},
+            {"industry": "Behavioural science", "perspective": "Consider habits, trust, incentives and the small decisions that shape how people respond.", "practical_experiment": "Test two different ways of explaining or presenting the proposed change."},
+            {"industry": "Data and research", "perspective": "Separate assumptions from evidence and define what a meaningful improvement would look like.", "practical_experiment": "Choose one measurable signal and collect a small baseline before changing anything."}
+        ],
+        "people_to_meet": [
+            {"expertise": "A service or product designer", "why_they_help": "Can help reveal user needs and turn them into a clearer experience.", "question_to_ask": "Where do you think people experience the most friction?"},
+            {"expertise": "An operations specialist", "why_they_help": "Can identify process constraints and practical implementation risks.", "question_to_ask": "What hidden hand-offs or bottlenecks might we be missing?"},
+            {"expertise": "A researcher or data analyst", "why_they_help": "Can help validate assumptions and define evidence of progress.", "question_to_ask": "What is the smallest useful test that could challenge our assumptions?"}
+        ],
+        "next_move": "Write down the one assumption that would make or break your idea, then speak to three people who can challenge it."
+    }
