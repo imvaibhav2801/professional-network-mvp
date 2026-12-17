@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Post, Project, Report, User
+from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Project, Report, User
 from app.services.reputation import award_points
 
 router = APIRouter(tags=["community"])
@@ -268,3 +268,37 @@ def respond_to_meeting(meeting_id: int, payload: dict = Body(...), user: User = 
     invite.status = status
     db.commit()
     return {"status": invite.status}
+
+
+@router.get("/opportunities")
+def list_opportunities(category: str = Query(default=""), q: str = Query(default="", max_length=100), db: Session = Depends(get_db)):
+    statement = select(Opportunity).order_by(Opportunity.created_at.desc()).limit(200)
+    if category and category.lower() != "all":
+        statement = statement.where(Opportunity.category == category)
+    rows = db.scalars(statement).all()
+    needle = q.strip().lower()
+    if needle:
+        rows = [item for item in rows if needle in " ".join([item.title, item.category, item.opportunity_type, item.organizer, item.description, item.eligibility, item.location]).lower()]
+    return [{"id": item.id, "title": item.title, "category": item.category, "opportunity_type": item.opportunity_type, "organizer": item.organizer, "description": item.description, "eligibility": item.eligibility, "location": item.location, "deadline": item.deadline, "apply_url": item.apply_url, "is_verified": item.is_verified, "created_at": item.created_at} for item in rows]
+
+
+@router.post("/opportunities", status_code=201)
+def create_opportunity(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    title = str(payload.get("title", "")).strip()
+    apply_url = str(payload.get("apply_url", "")).strip()
+    if not title or len(title) > 180:
+        raise HTTPException(422, "Add a title (maximum 180 characters).")
+    if not apply_url.startswith(("https://", "http://")) or len(apply_url) > 1000:
+        raise HTTPException(422, "Add a valid application or official information URL.")
+    item = Opportunity(
+        organizer_id=user.id, title=title,
+        category=str(payload.get("category", "Other"))[:80],
+        opportunity_type=str(payload.get("opportunity_type", "Competition"))[:80],
+        organizer=str(payload.get("organizer", ""))[:160],
+        description=str(payload.get("description", ""))[:4000],
+        eligibility=str(payload.get("eligibility", ""))[:2000],
+        location=str(payload.get("location", "Online"))[:160],
+        deadline=str(payload.get("deadline", ""))[:40], apply_url=apply_url,
+    )
+    db.add(item); db.commit(); db.refresh(item)
+    return {"id": item.id, "title": item.title, "category": item.category, "opportunity_type": item.opportunity_type, "organizer": item.organizer, "description": item.description, "eligibility": item.eligibility, "location": item.location, "deadline": item.deadline, "apply_url": item.apply_url, "is_verified": item.is_verified, "created_at": item.created_at}
