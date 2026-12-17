@@ -83,11 +83,6 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
         cross_industry = bool(mine_industries and candidate_industries and mine_industries.isdisjoint(candidate_industries))
         if cross_industry:
             score += 5
-        # Reward complementary capabilities: one person offers skills the other is seeking.
-        complementary_skills = my_goals & skills
-        candidate_offers_my_needs = my_goals & skills
-        candidate_needs_my_offers = goals & my_skills
-        score += len(candidate_offers_my_needs) * 4 + len(candidate_needs_my_offers) * 4
         if mine.location and candidate.location and mine.location.lower() == candidate.location.lower():
             score += 1
         why = []
@@ -95,8 +90,6 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
         if complementary: why.append("similar collaboration goals")
         if cross_industry:
             why.append("brings a perspective from a different industry")
-        if candidate_offers_my_needs or candidate_needs_my_offers:
-            why.append("skills and collaboration needs complement each other")
         ranked.append((score, candidate, "; ".join(why) or "Explore a new professional perspective"))
     ranked.sort(key=lambda item: item[0], reverse=True)
     return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why} for score, p, why in ranked[:limit]]
