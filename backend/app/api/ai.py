@@ -106,3 +106,61 @@ async def draft_introduction(payload: IntroRequest, user: User = Depends(get_cur
     overlap = sorted(set(x.lower() for x in json.loads(mine.interests or "[]")) & set(x.lower() for x in json.loads(other.interests or "[]")))
     shared = ", ".join(overlap[:2]) if overlap else "our different professional perspectives"
     return {"mode":"template-fallback","message":f"Hi {other.display_name}, I came across your profile and was interested in your work in {other.industry or other.role}. I'm exploring {payload.purpose}. I thought {shared} could make for an interesting exchange of ideas. Would you be open to connecting?"}
+
+
+class ProfileReviewRequest(BaseModel):
+    pass
+
+@router.post("/profile-review")
+async def review_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not profile:
+        raise HTTPException(400, "Complete your profile first.")
+    person = unpack(profile)
+    prompt = (
+        "You are a thoughtful professional profile coach for Crosslore, a platform for cross-industry "
+        "knowledge exchange and collaboration. Review this profile. Never invent credentials, employers, "
+        "achievements, years of experience, or skills. Return valid JSON with keys: "
+        "summary (string), strengths (array of 2-4 strings), improvements (array of 2-4 strings), "
+        "suggested_headline (string <=160 chars), suggested_about (string <=2000 chars), "
+        "suggested_skills (array of strings, only skills supported or clearly implied by profile; "
+        "do not add speculative skills). Make suggestions specific, credible and authentic. "
+        "If information is missing, use placeholders or explain what the person should add rather "
+        "than fabricate it. Profile: " + json.dumps(person, ensure_ascii=False)
+    )
+    result = await gemini_json(prompt)
+    if isinstance(result, dict):
+        result["mode"] = "gemini-ai"
+        result["profile_id"] = profile.id
+        return result
+
+    strengths = []
+    improvements = []
+    if profile.headline.strip(): strengths.append("You have a professional headline that gives visitors a quick introduction.")
+    else: improvements.append("Add a concise headline describing your current focus and the perspective you bring.")
+    if profile.about.strip(): strengths.append("Your About section gives people context beyond your job title.")
+    else: improvements.append("Write a short About section covering your background, interests and what you hope to exchange with others.")
+    skills = json.loads(profile.skills or "[]")
+    interests = json.loads(profile.interests or "[]")
+    goals = json.loads(profile.collaboration_goals or "[]")
+    if skills: strengths.append("Your listed skills help others understand what you can contribute.")
+    else: improvements.append("Add a few concrete skills or areas of expertise.")
+    if interests and goals: strengths.append("Your interests and collaboration goals help make relevant introductions.")
+    elif not interests: improvements.append("Add interests or topics you would like to explore.")
+    elif not goals: improvements.append("Select the kinds of connections or collaborations you are looking for.")
+    suggested_headline = profile.headline.strip() or f"{profile.role or 'Professional'} exploring {profile.industry or 'new ideas'}"
+    suggested_about = profile.about.strip() or (
+        f"I'm currently working as a {profile.role or 'professional'} in {profile.industry or 'my field'}. "
+        f"I'm interested in {', '.join(interests[:4]) if interests else 'learning from different perspectives'}"
+        f" and hope to {', '.join(goals[:3]).lower() if goals else 'connect, learn and collaborate'}."
+    )
+    return {
+        "mode": "profile-coach-fallback",
+        "profile_id": profile.id,
+        "summary": "Your profile is a starting point. A few specific details can make it easier for the right people to understand how to connect with you.",
+        "strengths": strengths or ["Your profile has a foundation to build on."],
+        "improvements": improvements or ["Add one or two specific examples of your work, learning or interests to make your profile more distinctive."],
+        "suggested_headline": suggested_headline[:160],
+        "suggested_about": suggested_about[:2000],
+        "suggested_skills": skills
+    }
