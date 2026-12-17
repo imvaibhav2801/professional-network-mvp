@@ -164,3 +164,61 @@ async def review_profile(user: User = Depends(get_current_user), db: Session = D
         "suggested_about": suggested_about[:2000],
         "suggested_skills": skills
     }
+
+class CollaborationPlanRequest(BaseModel):
+    partner_profile_id: int
+    idea: str = Field(min_length=5, max_length=1000)
+    outcome: str = Field(default="A small pilot project", max_length=300)
+
+@router.post("/collaboration-plan")
+async def collaboration_plan(payload: CollaborationPlanRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    mine = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    other = db.get(Profile, payload.partner_profile_id)
+    if not mine or not other:
+        raise HTTPException(404, "Your profile or the selected professional was not found.")
+    if other.user_id == user.id:
+        raise HTTPException(400, "Choose another professional to plan a collaboration.")
+    from app.models import Block
+    blocked = db.scalar(select(Block.id).where(
+        ((Block.blocker_id == user.id) & (Block.blocked_id == other.user_id)) |
+        ((Block.blocker_id == other.user_id) & (Block.blocked_id == user.id))
+    ))
+    if blocked:
+        raise HTTPException(404, "This professional is unavailable.")
+    prompt = (
+        "You are Crosslore's collaboration facilitator. Create a realistic, low-pressure collaboration plan "
+        "for two professionals from potentially different fields. Use only supplied profile facts; never invent "
+        "credentials, resources, commitments or availability. Avoid recruitment. Keep it practical and consent-based. "
+        "Return JSON with keys: title (string), shared_value (string), concept (string), roles (array of 2-4 "
+        "strings describing possible contributions, not assigned commitments), first_steps (array of 3-5 "
+        "small actions), opening_message (string, 50-90 words addressed to the partner). "
+        "Idea: " + payload.idea + ". Desired outcome: " + payload.outcome +
+        ". Initiator: " + json.dumps(unpack(mine), ensure_ascii=False) +
+        ". Potential partner: " + json.dumps(unpack(other), ensure_ascii=False)
+    )
+    result = await gemini_json(prompt)
+    if isinstance(result, dict) and all(k in result for k in ("title", "shared_value", "concept", "roles", "first_steps", "opening_message")):
+        return {**result, "mode": "gemini-ai"}
+    mine_data, other_data = unpack(mine), unpack(other)
+    mine_topics = set(x.lower() for x in mine_data["skills"] + mine_data["interests"])
+    other_topics = set(x.lower() for x in other_data["skills"] + other_data["interests"])
+    overlap = sorted(mine_topics & other_topics)
+    shared = ", ".join(overlap[:3]) if overlap else "your complementary professional perspectives"
+    return {
+        "mode": "profile-based-fallback",
+        "title": "A first exploration: " + (payload.outcome[:90] or "shared learning"),
+        "shared_value": "A possible starting point is " + shared + ". Treat this as a hypothesis to validate together.",
+        "concept": payload.idea,
+        "roles": [
+            f"{mine_data['display_name']}: bring perspective from {mine_data['role'] or mine_data['industry'] or 'your field'} and help define the problem.",
+            f"{other_data['display_name']}: contribute perspective from {other_data['role'] or other_data['industry'] or 'their field'} and challenge assumptions.",
+            "Together: agree on scope, ownership and what success would look like before committing."
+        ],
+        "first_steps": [
+            "Send a short, personal note asking whether the idea interests them.",
+            "Have a 20-minute exploratory conversation and compare expectations.",
+            "Choose one small, time-boxed experiment.",
+            "Agree on responsibilities and a check-in before starting."
+        ],
+        "opening_message": f"Hi {other_data['display_name']}, I was looking at your work and wondered whether our perspectives could connect around {payload.idea}. I'm exploring this with an aim of {payload.outcome.lower()}. Would you be open to a short conversation to see if there's a useful overlap?",
+    }
