@@ -10,11 +10,12 @@ export default function NotificationsPage(){
   const t=token();if(!t){setError("Sign in to view notifications and connection requests.");return;}
   const headers={Authorization:`Bearer ${t}`};
   try{
-   const [nr,cr]=await Promise.all([fetch(`${API}/api/v1/notifications`,{headers}),fetch(`${API}/api/v1/connections/`,{headers})]);
-   const nd=await nr.json(),cd=await cr.json();
+   const [nr,cr,ur]=await Promise.all([fetch(`${API}/api/v1/notifications`,{headers}),fetch(`${API}/api/v1/connections/`,{headers}),fetch(`${API}/api/v1/auth/me`,{headers})]);
+   const nd=await nr.json(),cd=await cr.json(),ud=await ur.json();
    if(!nr.ok)throw new Error(nd.detail||"Could not load notifications");
    if(!cr.ok)throw new Error(cd.detail||"Could not load connection requests");
-   setItems(nd);setRequests(cd);
+   if(!ur.ok)throw new Error(ud.detail||"Could not identify your account");
+   setUserId(Number(ud.id));setItems(nd);setRequests(cd);
   }catch(e){setError(e instanceof Error?e.message:"Could not load your inbox");}
  }
  useEffect(()=>{load();},[]);
