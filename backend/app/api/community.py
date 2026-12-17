@@ -43,7 +43,9 @@ def create_event(payload: dict = Body(...), user: User = Depends(get_current_use
     title = str(payload.get("title", "")).strip()
     if not title or len(title) > 160: raise HTTPException(422, "Event title is required")
     event = Event(host_id=user.id, title=title, description=str(payload.get("description", ""))[:3000], topic=str(payload.get("topic", ""))[:100], location=str(payload.get("location", "Online"))[:160], starts_at=str(payload.get("starts_at", ""))[:40])
-    db.add(event); db.commit(); db.refresh(event)
+    db.add(event); db.flush()
+    award_points(db, user.id, f"event:create:{event.id}", 5, "Organised a professional event")
+    db.commit(); db.refresh(event)
     return {"id": event.id, "title": event.title}
 
 @router.post("/events/{event_id}/rsvp")
@@ -150,6 +152,7 @@ def create_group(payload: dict = Body(...), user: User = Depends(get_current_use
     db.add(group)
     db.flush()
     db.add(GroupMember(group_id=group.id, user_id=user.id, role="owner"))
+    award_points(db, user.id, f"group:create:{group.id}", 5, "Created a professional community")
     db.commit()
     db.refresh(group)
     return {"id": group.id, "name": group.name, "description": group.description, "category": group.category, "owner_id": group.owner_id, "members": 1, "joined": True}
