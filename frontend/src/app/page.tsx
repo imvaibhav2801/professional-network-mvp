@@ -22,6 +22,8 @@ return <main className={(theme==="dark"?"crosslore-dark ":"")+"min-h-screen bg-[
 <button onClick={()=>setTab("Home")} className={`shrink-0 rounded-xl px-3.5 py-2.5 transition ${tab==="Home"?"bg-[#edf3fb] text-[#244b7c]":"hover:bg-slate-100 hover:text-slate-900"}`}>Home</button>
 <a href="/discover" className="shrink-0 rounded-xl px-3.5 py-2.5 transition hover:bg-slate-100 hover:text-slate-900">Discover</a>
 <a href="/collaboration" className="shrink-0 rounded-xl px-3.5 py-2.5 transition hover:bg-slate-100 hover:text-slate-900">Collaborate</a>
+<button onClick={()=>setTab("Events")} className={`shrink-0 rounded-xl px-3.5 py-2.5 transition ${tab==="Events"?"bg-[#edf3fb] text-[#244b7c]":"hover:bg-slate-100 hover:text-slate-900"}`}>Events</button>
+<button onClick={()=>setTab("My network")} className={`shrink-0 rounded-xl px-3.5 py-2.5 transition ${tab==="My network"?"bg-[#edf3fb] text-[#244b7c]":"hover:bg-slate-100 hover:text-slate-900"}`}>My network</button>
 <a href="/messages" className="shrink-0 rounded-xl px-3.5 py-2.5 transition hover:bg-slate-100 hover:text-slate-900">Messages</a>
 <details className="group relative shrink-0">
 <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3.5 py-2.5 transition hover:bg-slate-100 hover:text-slate-900">AI tools <span className="text-[10px] text-slate-400 transition group-open:rotate-180">⌄</span></summary>
