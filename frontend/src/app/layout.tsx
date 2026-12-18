@@ -4,7 +4,7 @@ export const metadata: Metadata = {
  title: "Crosslore — Different worlds. Shared possibilities.",
  description: "Meet people beyond your industry. Exchange knowledge, discover complementary expertise and build meaningful collaborations.",
 };
-export const viewport: Viewport = { themeColor: "#f4f7ff", colorScheme: "light" };
+export const viewport: Viewport = { themeColor: "#050505", colorScheme: "light" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
  return <html lang="en"><head>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
