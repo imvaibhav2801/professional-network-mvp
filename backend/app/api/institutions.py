@@ -134,7 +134,8 @@ def update_member_role(institution_id:int,member_user_id:int,role:str=Query(...,
     row.role=role
     db.commit()
     return {"user_id":member_user_id,"role":role}
-\n@router.get("/{institution_id}/posts")
+
+@router.get("/{institution_id}/posts")
 def institution_posts(institution_id:int,user:User|None=Depends(get_optional_user),db:Session=Depends(get_db)):
     inst=db.get(Institution,institution_id)
     if not inst: raise HTTPException(404,"Institution not found.")
