@@ -16,5 +16,5 @@ export default function MyProfileRedirect(){
       .then(p=>router.replace("/profile/"+p.id))
       .catch(()=>{setMessage("Your profile is not set up yet.");router.replace("/onboarding");});
   },[router]);
-  return <main className="min-h-screen bg-[#f4f6f9] p-8 text-sm text-[#627286]">{message}</main>;
+  return <main className="min-h-screen bg-transparent p-8 text-sm text-soft">{message}</main>;
 }
