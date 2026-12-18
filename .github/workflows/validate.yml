@@ -1,0 +1,54 @@
+name: Validate Crosslore
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Compile backend
+        run: python -m compileall -q backend/app
+      - name: Import API and validate route registration
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///./ci.db
+          JWT_SECRET: ci-only-secret-not-for-production
+        run: |
+          python - <<'PY'
+          from app.main import app
+          paths = {route.path for route in app.routes}
+          required = {
+              "/api/v1/institutions",
+              "/api/v1/institutions/{institution_id}/posts",
+              "/api/v1/institutions/{institution_id}/posts/{post_id}/submissions",
+          }
+          missing = required - paths
+          assert not missing, f"Missing institution routes: {sorted(missing)}"
+          print(f"Loaded {len(paths)} API routes.")
+          PY
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: https://professional-network-mvp.onrender.com
+        run: npm run build
