@@ -52,3 +52,5 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://professional-network-mvp.onrender.com
         run: npm run build
+
+# Includes syntax, import, route-registration and production frontend build checks.
