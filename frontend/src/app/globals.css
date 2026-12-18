@@ -1,7 +1,7 @@
 @import "tailwindcss";
-:root{color-scheme:light;--cl-ink:#17263d;--cl-muted:#718096;--cl-line:#e7eaf2;--cl-paper:#f6f7fb;--cl-blue:#3158a6;--cl-blue-deep:#203e78;--cl-violet:#7764d8;--cl-blue-soft:#edf1ff;--cl-radius:20px}
+:root{color-scheme:light;--cl-ink:#17263d;--cl-muted:#718096;--cl-line:#e7eaf2;--cl-paper:#edf0f8;--cl-blue:#3158a6;--cl-blue-deep:#203e78;--cl-violet:#7764d8;--cl-blue-soft:#edf1ff;--cl-radius:20px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;color:var(--cl-ink);background:radial-gradient(ellipse at 8% 0%,rgba(123,143,239,.10),transparent 32rem),radial-gradient(ellipse at 92% 8%,rgba(150,125,226,.08),transparent 28rem),#f6f7fb;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;color:var(--cl-ink);background:radial-gradient(ellipse at 8% 0%,rgba(123,143,239,.10),transparent 32rem),radial-gradient(ellipse at 92% 8%,rgba(150,125,226,.13),transparent 28rem),#edf0f8;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,a,input,textarea,select{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #8b9df0;outline-offset:3px}::selection{background:#e3e8ff;color:#203e78}
 .cl-shell{padding-bottom:76px;background:transparent!important}@media(min-width:1024px){.cl-shell{padding-bottom:0}}
