@@ -132,6 +132,93 @@ def nearby_profiles(
         result.append(data)
     return result
 
+
+
+@router.get("/connect/search")
+def connect_search(
+    q: str = Query(..., min_length=3, max_length=300),
+    location: str | None = Query(default=None, max_length=120),
+    limit: int = Query(default=30, ge=1, le=60),
+    user: User | None = Depends(lambda: None),
+    db: Session = Depends(get_db),
+):
+    """Natural-language talent discovery across public professional profiles."""
+    import re
+    from app.models import Block
+    words = [w for w in re.findall(r"[a-zA-Z0-9+#.]+", q.lower()) if len(w) > 1]
+    stop = {"i", "need", "find", "looking", "for", "someone", "who", "can", "help", "me", "with", "a", "an", "the", "to", "my", "in", "on", "and", "or", "that", "is", "are", "of", "人"}
+    terms = [w for w in words if w not in stop]
+    alias_groups = [
+        {"website", "web", "websites", "web developer", "frontend", "front-end", "fullstack", "full-stack", "wordpress", "shopify"},
+        {"designer", "design", "graphic", "ui", "ux", "visual"},
+        {"singer", "vocalist", "musician", "music", "producer", "composer"},
+        {"photographer", "photography", "camera", "videographer"},
+        {"founder", "cofounder", "co-founder", "entrepreneur", "startup"},
+        {"sales", "marketing", "growth", "business development"},
+        {"mentor", "coach", "advisor", "consultant"},
+        {"writer", "copywriter", "content", "editor"},
+        {"actor", "actress", "performer", "filmmaker", "film"},
+        {"developer", "programmer", "software", "coding", "engineer"},
+    ]
+    expanded = set(terms)
+    for group in alias_groups:
+        if expanded.intersection(group):
+            expanded.update(group)
+    blocked_ids = set(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all()) if user else set()
+    if user:
+        blocked_ids.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
+    candidates = db.scalars(select(Profile).where(Profile.user_id != (user.id if user else -1))).all()
+    ranked = []
+    loc = (location or "").strip().lower()
+    for profile in candidates:
+        if profile.user_id in blocked_ids:
+            continue
+        skills = json.loads(profile.skills or "[]")
+        interests = json.loads(profile.interests or "[]")
+        fields = {
+            "skills": " ".join(skills).lower(),
+            "headline": (profile.headline or "").lower(),
+            "role": (profile.role or "").lower(),
+            "industry": (profile.industry or "").lower(),
+            "interests": " ".join(interests).lower(),
+            "about": (profile.about or "").lower(),
+            "name": (profile.display_name or "").lower(),
+        }
+        corpus = " ".join(fields.values())
+        matched = []
+        score = 0
+        for term in sorted(expanded, key=len, reverse=True):
+            weight = 0
+            if term in fields["skills"]: weight = 10
+            elif term in fields["headline"] or term in fields["role"]: weight = 8
+            elif term in fields["industry"]: weight = 6
+            elif term in fields["interests"]: weight = 5
+            elif term in fields["about"]: weight = 3
+            elif term in fields["name"]: weight = 2
+            if weight:
+                score += weight
+                matched.append(term)
+        if loc:
+            if loc not in (profile.location or "").lower():
+                continue
+            score += 5
+        if score:
+            ranked.append((score, profile, matched[:8]))
+    ranked.sort(key=lambda x: (x[0], x[1].updated_at or x[1].created_at), reverse=True)
+    max_score = ranked[0][0] if ranked else 1
+    results = []
+    for raw_score, p, matched in ranked[:limit]:
+        percent = min(99, max(40, round(raw_score / max_score * 100)))
+        reason = "Relevant experience or skills: " + ", ".join(matched[:4]) if matched else "Profile relevance"
+        results.append({
+            "id": p.id, "user_id": p.user_id, "display_name": p.display_name,
+            "headline": p.headline, "industry": p.industry, "role": p.role,
+            "location": p.location, "skills": json.loads(p.skills or "[]"),
+            "interests": json.loads(p.interests or "[]"), "about": p.about,
+            "match_score": percent, "match_reason": reason, "matched_terms": matched,
+        })
+    return results
+
 @router.get("/{profile_id}", response_model=ProfileRead)
 def public_profile(profile_id: int, db: Session = Depends(get_db)):
     profile = db.get(Profile, profile_id)
