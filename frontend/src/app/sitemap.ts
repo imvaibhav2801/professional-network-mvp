@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const baseUrl = "https://crosslore.com";
+const baseUrl = "https://crosslore-git-main-heeben.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const publicRoutes = [
@@ -18,6 +18,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return publicRoutes.map((route) => ({
     url: `${baseUrl}${route}`,
     changeFrequency: route === "" ? "daily" : "weekly",
-    priority: route === "" ? 1 : 0.7,
+    priority: route === "" ? 1 : route === "/about" ? 0.9 : 0.7,
   }));
 }
