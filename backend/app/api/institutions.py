@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import Institution, InstitutionMember, InstitutionPost, InstitutionSubmission, User, Profile, Notification
 
@@ -64,10 +64,12 @@ def create_institution(payload: InstitutionInput,user: User=Depends(get_current_
     if website:
         u=urlparse(website)
         if u.scheme not in {"http","https"} or not u.netloc: raise HTTPException(422,"Enter a valid HTTP(S) website.")
+    email=payload.contact_email.strip()
+    if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email): raise HTTPException(422,"Enter a valid institution contact email.")
     base=slugify(payload.name); slug=base; n=2
     while db.scalar(select(Institution.id).where(Institution.slug==slug)):
         slug=f"{base}-{n}"; n+=1
-    row=Institution(owner_id=user.id,name=payload.name.strip(),slug=slug,institution_type=payload.institution_type,website=website,location=payload.location.strip(),description=payload.description.strip(),contact_email=payload.contact_email.strip())
+    row=Institution(owner_id=user.id,name=payload.name.strip(),slug=slug,institution_type=payload.institution_type,website=website,location=payload.location.strip(),description=payload.description.strip(),contact_email=email)
     db.add(row); db.flush()
     db.add(InstitutionMember(institution_id=row.id,user_id=user.id,role="admin",status="approved"))
     db.commit(); db.refresh(row)
@@ -76,7 +78,7 @@ def create_institution(payload: InstitutionInput,user: User=Depends(get_current_
 @router.get("/mine")
 def my_institutions(user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     rows=db.scalars(select(Institution).join(InstitutionMember,InstitutionMember.institution_id==Institution.id).where(InstitutionMember.user_id==user.id,InstitutionMember.status=="approved")).all()
-    return [{"id":x.id,"name":x.name,"slug":x.slug} for x in rows]
+    return [{"id":x.id,"name":x.name,"slug":x.slug,"role":(member_row(db,x.id,user.id).role if member_row(db,x.id,user.id) else "admin"),"is_owner":x.owner_id==user.id} for x in rows]
 
 @router.get("/{institution_id}")
 def institution_detail(institution_id:int,db:Session=Depends(get_db)):
@@ -133,11 +135,11 @@ def update_member_role(institution_id:int,member_user_id:int,role:str=Query(...,
     db.commit()
     return {"user_id":member_user_id,"role":role}
 \n@router.get("/{institution_id}/posts")
-def institution_posts(institution_id:int,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+def institution_posts(institution_id:int,user:User|None=Depends(get_optional_user),db:Session=Depends(get_db)):
     inst=db.get(Institution,institution_id)
     if not inst: raise HTTPException(404,"Institution not found.")
-    member=member_row(db,institution_id,user.id)
-    if not member and inst.owner_id!=user.id:
+    member=member_row(db,institution_id,user.id) if user else None
+    if not member and (not user or inst.owner_id!=user.id):
         rows=db.scalars(select(InstitutionPost).where(InstitutionPost.institution_id==institution_id,InstitutionPost.visibility=="public").order_by(InstitutionPost.created_at.desc()).limit(100)).all()
     else:
         rows=db.scalars(select(InstitutionPost).where(InstitutionPost.institution_id==institution_id).order_by(InstitutionPost.created_at.desc()).limit(150)).all()
@@ -163,7 +165,7 @@ def submit_assignment(institution_id:int,post_id:int,payload:SubmissionInput,use
     post=db.get(InstitutionPost,post_id)
     if not post or post.institution_id!=institution_id or post.post_type!="assignment": raise HTTPException(404,"Assignment not found.")
     row=db.scalar(select(InstitutionSubmission).where(InstitutionSubmission.post_id==post_id,InstitutionSubmission.student_id==user.id))
-    if row: row.submission_url=payload.submission_url; row.note=payload.note; row.status="resubmitted"
+    if row: row.submission_url=payload.submission_url; row.note=payload.note; row.status="resubmitted"; row.feedback=""
     else:
         row=InstitutionSubmission(post_id=post_id,student_id=user.id,submission_url=payload.submission_url,note=payload.note); db.add(row)
     db.commit(); db.refresh(row)
@@ -179,7 +181,8 @@ def list_submissions(institution_id:int,post_id:int,user:User=Depends(get_curren
 @router.patch("/{institution_id}/submissions/{submission_id}")
 def review_submission(institution_id:int,submission_id:int,status:str=Query(...,pattern="^(reviewed|needs_revision)$"),feedback:str=Query(default="",max_length=2000),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     inst=db.get(Institution,institution_id); row=db.get(InstitutionSubmission,submission_id)
-    if not inst or not can_manage(db,inst,user) or not row or db.get(InstitutionPost,row.post_id).institution_id!=institution_id: raise HTTPException(403,"Faculty or administrator access required.")
+    parent_post=db.get(InstitutionPost,row.post_id) if row else None
+    if not inst or not can_manage(db,inst,user) or not row or not parent_post or parent_post.institution_id!=institution_id: raise HTTPException(403,"Faculty or administrator access required.")
     row.status=status; row.feedback=feedback
     db.add(Notification(user_id=row.student_id,kind="assignment_feedback",message=f"Your assignment submission received feedback from {inst.name}."))
     db.commit()
