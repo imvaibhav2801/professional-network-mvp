@@ -79,7 +79,7 @@ def my_institutions(user:User=Depends(get_current_user),db:Session=Depends(get_d
     return [{"id":x.id,"name":x.name,"slug":x.slug} for x in rows]
 
 @router.get("/{institution_id}")
-def institution_detail(institution_id:int,user:User|None=None,db:Session=Depends(get_db)):
+def institution_detail(institution_id:int,db:Session=Depends(get_db)):
     row=db.get(Institution,institution_id)
     if not row: raise HTTPException(404,"Institution not found.")
     return {"id":row.id,"name":row.name,"slug":row.slug,"institution_type":row.institution_type,"website":row.website,"location":row.location,"description":row.description,"members":db.query(InstitutionMember).filter(InstitutionMember.institution_id==row.id,InstitutionMember.status=="approved").count()}
