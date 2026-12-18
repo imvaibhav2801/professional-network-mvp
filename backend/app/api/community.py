@@ -239,8 +239,8 @@ def create_meeting(payload: dict = Body(...), user: User = Depends(get_current_u
         raise HTTPException(422, "Meeting title is required (maximum 160 characters).")
     if not starts_at:
         raise HTTPException(422, "Choose a meeting date and time.")
-    if not room_url.startswith("https://meet.jit.si/"):
-        raise HTTPException(422, "Use a valid Crosslore meeting room link.")
+    if not room_url.startswith(f"https://{settings.jitsi_domain}/"):
+        raise HTTPException(422, "Use the configured Crosslore meeting room host.")
     if not isinstance(invitees, list) or len(invitees) > 50:
         raise HTTPException(422, "Invite up to 50 members.")
     meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url[:500])
@@ -513,7 +513,7 @@ async def create_group_meeting(group_id: int, payload: dict = Body(...), user: U
     starts_at = str(payload.get("starts_at", "")).strip()
     if not title or len(title) > 160 or not starts_at:
         raise HTTPException(422, "Meeting title and date/time are required.")
-    room_url = "https://meet.jit.si/Crosslore-" + __import__("secrets").token_urlsafe(9)
+    room_url = f"https://{settings.jitsi_domain}/Crosslore-" + __import__("secrets").token_urlsafe(9)
     meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url)
     db.add(meeting)
     db.flush()
