@@ -2,7 +2,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import Profile, User
 from app.services.reputation import award_points, reputation_summary
@@ -139,7 +139,7 @@ def connect_search(
     q: str = Query(..., min_length=3, max_length=300),
     location: str | None = Query(default=None, max_length=120),
     limit: int = Query(default=30, ge=1, le=60),
-    user: User | None = Depends(lambda: None),
+    user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Natural-language talent discovery across public professional profiles."""
