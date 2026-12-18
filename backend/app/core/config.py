@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     gemini_api_key: str = ""
     redis_url: str = ""
+    jitsi_domain: str = "meet.jit.si"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
