@@ -467,7 +467,7 @@ def remove_group_member(group_id: int, member_id: int, user: User = Depends(get_
 
 
 @router.post("/groups/{group_id}/meetings", status_code=201)
-def create_group_meeting(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def create_group_meeting(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     from app.models import Meeting, MeetingInvite, GroupMessage
     group = db.get(Group, group_id)
     member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
@@ -491,4 +491,7 @@ def create_group_meeting(group_id: int, payload: dict = Body(...), user: User = 
     db.add(message)
     db.commit()
     db.refresh(meeting)
+    db.refresh(message)
+    profile = user.profile
+    await community_hub.broadcast(group_id, {"type": "message", "id": message.id, "sender_id": user.id, "sender_name": profile.display_name if profile else user.email, "body": message.body, "created_at": message.created_at.isoformat()})
     return {"id": meeting.id, "title": meeting.title, "starts_at": meeting.starts_at, "room_url": meeting.room_url, "invited_members": len(member_rows)}
