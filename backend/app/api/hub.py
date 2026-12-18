@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import Event, EventRSVP, Project, ProjectCollaboration, ServiceEnquiry, Profile, User, Notification
 
@@ -30,13 +30,13 @@ def event_json(row, db, viewer_id=None):
 
 
 @router.get("/events")
-def list_events(q: str | None = Query(default=None, max_length=100), db: Session = Depends(get_db)):
+def list_events(q: str | None = Query(default=None, max_length=100), user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     stmt = select(Event).order_by(Event.created_at.desc()).limit(100)
     rows = db.scalars(stmt).all()
     if q:
         needle = q.strip().lower()
         rows = [x for x in rows if needle in " ".join([x.title, x.description, x.topic, x.location]).lower()]
-    return [event_json(x, db) for x in rows]
+    return [event_json(x, db, user.id if user else None) for x in rows]
 
 
 @router.post("/events", status_code=201)
