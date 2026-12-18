@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import asyncio
 import json
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
@@ -10,6 +11,7 @@ from app.services.reputation import award_points
 from app.db import SessionLocal
 from app.core.config import settings
 from app.core.security import jwt
+from redis.asyncio import Redis
 
 router = APIRouter(tags=["community"])
 
@@ -367,6 +369,14 @@ class CommunitySocketHub:
             self.rooms.pop(group_id, None)
 
     async def broadcast(self, group_id: int, payload: dict):
+        # Redis Pub/Sub fans events out across Render instances when REDIS_URL is configured.
+        if settings.redis_url:
+            client = Redis.from_url(settings.redis_url, decode_responses=True)
+            try:
+                await client.publish(f"crosslore:group:{group_id}", json.dumps(payload, default=str))
+            finally:
+                await client.aclose()
+            return
         stale = []
         for socket in list(self.rooms.get(group_id, set())):
             try:
@@ -383,6 +393,9 @@ community_hub = CommunitySocketHub()
 async def group_chat_socket(websocket: WebSocket, group_id: int, token: str = Query(...)):
     db = SessionLocal()
     socket_user = None
+    redis_client = None
+    pubsub = None
+    listener_task = None
     try:
         try:
             claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
@@ -395,6 +408,15 @@ async def group_chat_socket(websocket: WebSocket, group_id: int, token: str = Qu
             await websocket.close(code=4403)
             return
         await community_hub.connect(group_id, websocket)
+        if settings.redis_url:
+            redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+            pubsub = redis_client.pubsub()
+            await pubsub.subscribe(f"crosslore:group:{group_id}")
+            async def relay_redis_events():
+                async for event in pubsub.listen():
+                    if event.get("type") == "message":
+                        await websocket.send_text(event["data"])
+            listener_task = asyncio.create_task(relay_redis_events())
         profile = socket_user.profile
         sender_name = profile.display_name if profile else socket_user.email
         while True:
@@ -423,6 +445,18 @@ async def group_chat_socket(websocket: WebSocket, group_id: int, token: str = Qu
         except Exception:
             pass
     finally:
+        if listener_task:
+            listener_task.cancel()
+            try:
+                await listener_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+        if pubsub:
+            await pubsub.aclose()
+        if redis_client:
+            await redis_client.aclose()
         community_hub.disconnect(group_id, websocket)
         db.close()
 
