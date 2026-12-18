@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -9,7 +10,7 @@ from app.api.deps import get_current_user
 from app.db import get_db
 from app.models import (
     Block, ConnectionRequest, JobPosting, Notification, Post, Profile,
-    ProfileFollow, ProfileRecommendation, SavedPost, SkillEndorsement, User,
+    ProfileFollow, ProfileRecommendation, ProfileView, SavedPost, SkillEndorsement, User,
 )
 
 router = APIRouter(prefix="/professional", tags=["professional tools"])
@@ -212,3 +213,43 @@ def create_job(payload: JobInput, user: User = Depends(get_current_user), db: Se
 def my_jobs(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(JobPosting).where(JobPosting.poster_id == user.id).order_by(JobPosting.created_at.desc())).all()
     return [{"id": x.id, "title": x.title, "company": x.company, "is_active": x.is_active, "created_at": x.created_at} for x in rows]
+
+
+@router.post("/profile-view/{target_id}")
+def record_profile_view(target_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if target_id == user.id or not db.get(User, target_id):
+        return {"recorded": False}
+    if _blocked(db, user.id, target_id):
+        return {"recorded": False}
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    recent = db.scalar(select(ProfileView.id).where(
+        ProfileView.profile_user_id == target_id,
+        ProfileView.viewer_id == user.id,
+        ProfileView.created_at >= cutoff,
+    ))
+    if not recent:
+        db.add(ProfileView(profile_user_id=target_id, viewer_id=user.id))
+        db.add(Notification(user_id=target_id, kind="profile_view", message="A professional viewed your profile."))
+        db.commit()
+    return {"recorded": True}
+
+
+@router.get("/analytics/me")
+def profile_analytics(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    total = db.scalar(select(func.count(ProfileView.id)).where(ProfileView.profile_user_id == user.id)) or 0
+    recent_rows = db.scalars(select(ProfileView).where(
+        ProfileView.profile_user_id == user.id,
+        ProfileView.created_at >= since,
+    ).order_by(ProfileView.created_at.desc()).limit(100)).all()
+    viewers = []
+    for row in recent_rows:
+        viewer = db.get(User, row.viewer_id)
+        profile = viewer.profile if viewer else None
+        viewers.append({
+            "viewer_id": row.viewer_id,
+            "name": profile.display_name if profile else "Crosslore member",
+            "headline": profile.headline if profile else "",
+            "viewed_at": row.created_at,
+        })
+    return {"total_views": total, "last_30_days": len(recent_rows), "recent_viewers": viewers}
