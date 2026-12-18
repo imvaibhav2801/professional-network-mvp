@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 10080
     frontend_url: str = "http://localhost:3000"
     gemini_api_key: str = ""
+    redis_url: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
