@@ -216,3 +216,59 @@ class ProfileShowcase(Base):
     links: Mapped[str] = mapped_column(Text, default="[]")
     availability: Mapped[str] = mapped_column(String(80), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ProfileFollow(Base):
+    __tablename__ = "profile_follows"
+    __table_args__ = (UniqueConstraint("follower_id", "followed_id", name="uq_profile_follow"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    follower_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    followed_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SkillEndorsement(Base):
+    __tablename__ = "skill_endorsements"
+    __table_args__ = (UniqueConstraint("endorser_id", "profile_user_id", "skill", name="uq_skill_endorsement"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    endorser_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    profile_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    skill: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProfileRecommendation(Base):
+    __tablename__ = "profile_recommendations"
+    __table_args__ = (UniqueConstraint("author_id", "recipient_id", name="uq_profile_recommendation"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    relationship: Mapped[str] = mapped_column(String(100), default="Professional connection")
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    is_public: Mapped[bool] = mapped_column(default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SavedPost(Base):
+    __tablename__ = "saved_posts"
+    __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_saved_post"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class JobPosting(Base):
+    __tablename__ = "job_postings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    poster_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    company: Mapped[str] = mapped_column(String(160), nullable=False)
+    location: Mapped[str] = mapped_column(String(160), default="Remote")
+    employment_type: Mapped[str] = mapped_column(String(60), default="Full-time")
+    workplace_type: Mapped[str] = mapped_column(String(40), default="Hybrid")
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    skills: Mapped[str] = mapped_column(Text, default="[]")
+    apply_url: Mapped[str] = mapped_column(String(1000), default="")
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
