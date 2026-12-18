@@ -1,10 +1,11 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
-from app.models import Profile, User
+from app.models import Profile, ProfileShowcase, User
 from app.services.reputation import award_points, reputation_summary
 from app.schemas.profile import ProfileCreate, ProfileRead
 
@@ -218,6 +219,51 @@ def connect_search(
             "match_score": percent, "match_reason": reason, "matched_terms": matched,
         })
     return results
+
+
+class ShowcasePayload(BaseModel):
+    experience: list[dict] = Field(default_factory=list, max_length=20)
+    education: list[dict] = Field(default_factory=list, max_length=20)
+    services: list[dict] = Field(default_factory=list, max_length=20)
+    portfolio: list[dict] = Field(default_factory=list, max_length=30)
+    achievements: list[dict] = Field(default_factory=list, max_length=30)
+    links: list[dict] = Field(default_factory=list, max_length=20)
+    availability: str = Field(default="", max_length=80)
+
+
+def serialize_showcase(item: ProfileShowcase | None) -> dict:
+    if not item:
+        return {"experience": [], "education": [], "services": [], "portfolio": [], "achievements": [], "links": [], "availability": ""}
+    return {key: json.loads(getattr(item, key) or "[]") for key in ("experience", "education", "services", "portfolio", "achievements", "links")} | {"availability": item.availability or ""}
+
+
+@router.get("/me/showcase")
+def get_my_showcase(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = db.scalar(select(ProfileShowcase).where(ProfileShowcase.user_id == user.id))
+    return serialize_showcase(item)
+
+
+@router.put("/me/showcase")
+def update_my_showcase(payload: ShowcasePayload, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = db.scalar(select(ProfileShowcase).where(ProfileShowcase.user_id == user.id))
+    if not item:
+        item = ProfileShowcase(user_id=user.id)
+        db.add(item)
+    for key, value in payload.model_dump().items():
+        setattr(item, key, json.dumps(value, ensure_ascii=False) if isinstance(value, list) else value)
+    db.commit()
+    db.refresh(item)
+    return serialize_showcase(item)
+
+
+@router.get("/{profile_id}/showcase")
+def get_public_showcase(profile_id: int, db: Session = Depends(get_db)):
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(404, "Profile not found")
+    item = db.scalar(select(ProfileShowcase).where(ProfileShowcase.user_id == profile.user_id))
+    return serialize_showcase(item)
+
 
 @router.get("/{profile_id}", response_model=ProfileRead)
 def public_profile(profile_id: int, db: Session = Depends(get_db)):
