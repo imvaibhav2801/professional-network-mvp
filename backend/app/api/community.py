@@ -302,3 +302,48 @@ def create_opportunity(payload: dict = Body(...), user: User = Depends(get_curre
     )
     db.add(item); db.commit(); db.refresh(item)
     return {"id": item.id, "title": item.title, "category": item.category, "opportunity_type": item.opportunity_type, "organizer": item.organizer, "description": item.description, "eligibility": item.eligibility, "location": item.location, "deadline": item.deadline, "apply_url": item.apply_url, "is_verified": item.is_verified, "created_at": item.created_at}
+
+@router.get("/groups/{group_id}/members")
+def list_group_members(group_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found.")
+    membership = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not membership:
+        raise HTTPException(403, "Join this community to view its members.")
+    rows = db.scalars(select(GroupMember).where(GroupMember.group_id == group_id).order_by(GroupMember.created_at.asc())).all()
+    result = []
+    for row in rows:
+        member_user = db.get(User, row.user_id)
+        profile = member_user.profile if member_user else None
+        result.append({"user_id": row.user_id, "display_name": profile.display_name if profile else (member_user.email if member_user else "Member"), "headline": profile.headline if profile else "", "role": row.role})
+    return result
+
+
+@router.post("/groups/{group_id}/members", status_code=201)
+def add_group_members(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Community not found.")
+    actor = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not actor or actor.role not in {"owner", "admin"}:
+        raise HTTPException(403, "Only community owners and admins can add members.")
+    raw_ids = payload.get("user_ids", [])
+    if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 50:
+        raise HTTPException(422, "Select between 1 and 50 people to add.")
+    added = []
+    for raw_id in set(raw_ids):
+        try:
+            target_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if target_id == user.id or not db.get(User, target_id):
+            continue
+        exists = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == target_id))
+        if exists:
+            continue
+        db.add(GroupMember(group_id=group_id, user_id=target_id))
+        notify(db, target_id, "group", f"You were added to the community: {group.name[:220]}")
+        added.append(target_id)
+    db.commit()
+    return {"status": "added", "added_user_ids": added, "members": db.query(GroupMember).filter(GroupMember.group_id == group_id).count()}
