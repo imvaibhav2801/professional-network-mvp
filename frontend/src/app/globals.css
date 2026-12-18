@@ -82,3 +82,72 @@
 .bg-amber-400\/10{background:rgba(244,184,91,.14)!important}
 @media(max-width:640px){.cl-shell{padding-bottom:84px}.cl-match-card{position:static;max-width:none;margin-top:10px}.cl-prompt{flex-direction:column;align-items:stretch;padding:10px}.cl-prompt input{padding:0 6px}.cl-hero::before{inset:0 -0.5rem;border-radius:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Crosslore x Wix WH-1016: black, white and electric-yellow palette */
+:root {
+  --color-base:#fffef0;
+  --color-surface:#ffffff;
+  --color-surface-2:#fffed0;
+  --color-chip:#f5ff72;
+  --color-line:#e8e7b6;
+  --color-ink:#080808;
+  --color-soft:#343434;
+  --color-muted:#737373;
+  --color-accent:#e1ff00;
+  --color-accent-ink:#111111;
+  --color-pulse:#d9f500;
+  --color-spark:#e1ff00;
+}
+body {
+  background:linear-gradient(112deg,#ffff00 0%,#ffff78 24%,#fffed5 49%,#ffffff 76%,#ffffff 100%) !important;
+  color:#080808 !important;
+}
+body::before {
+  background:
+    radial-gradient(45rem 30rem at 8% 4%,rgba(255,255,0,.36),transparent 70%),
+    radial-gradient(40rem 28rem at 94% 15%,rgba(225,255,0,.20),transparent 70%),
+    radial-gradient(40rem 25rem at 52% 100%,rgba(255,255,180,.25),transparent 70%) !important;
+}
+h1,h2,h3,.cl-logo {color:#080808!important}
+.cl-topbar,.cl-page-header,.cl-mobile-nav {
+  background:rgba(255,255,255,.94)!important;
+  border-color:#e8e7b6!important;
+}
+.cl-card {
+  background:#fff!important;
+  border-color:#e9e9cf!important;
+  box-shadow:0 10px 30px rgba(0,0,0,.055)!important;
+}
+.cl-card:hover {border-color:#d5e900!important}
+.cl-button-primary,.cl-prompt button {
+  background:#050505!important;
+  color:#fff!important;
+  box-shadow:0 8px 18px rgba(0,0,0,.14)!important;
+}
+.cl-button-primary:hover,.cl-prompt button:hover {background:#242424!important}
+.cl-button-secondary,.cl-example {
+  background:#fff!important;
+  color:#111!important;
+  border-color:#e2e2c4!important;
+}
+.cl-button-secondary:hover,.cl-example:hover {
+  background:#f5ff72!important;
+  border-color:#d9ed00!important;
+  color:#080808!important;
+}
+.cl-hero::before {
+  background:linear-gradient(112deg,rgba(255,255,0,.40),rgba(255,255,150,.55) 45%,rgba(255,255,255,.88))!important;
+}
+.cl-prompt {border-color:#e5e5b5!important;box-shadow:0 14px 38px rgba(0,0,0,.08),0 0 0 5px rgba(225,255,0,.12)!important}
+.cl-prompt:focus-within {border-color:#c7df00!important;box-shadow:0 14px 38px rgba(0,0,0,.10),0 0 0 5px rgba(225,255,0,.22)!important}
+.cl-status i {background:#d5ef00!important;box-shadow:0 0 0 5px rgba(225,255,0,.22)!important}
+.cl-match-card {border-color:#e8e8c9!important}
+.cl-match-card p:first-child {color:#171717!important}
+.cl-legend i {box-shadow:0 0 0 2px rgba(0,0,0,.05)}
+::selection {background:rgba(225,255,0,.55)!important;color:#080808!important}
+/* Replace lingering purple/blue utility accents with the new monochrome-yellow identity. */
+.text-indigo-400,.text-indigo-500,.text-indigo-600,.text-violet-400,.text-violet-500,.text-violet-600 {color:#111!important}
+.bg-indigo-500,.bg-indigo-600,.bg-violet-500,.bg-violet-600 {background-color:#e1ff00!important;color:#080808!important}
+.border-indigo-400,.border-indigo-500,.border-violet-400,.border-violet-500 {border-color:#d9ed00!important}
+@media(max-width:640px){.cl-hero::before{background:linear-gradient(130deg,rgba(255,255,0,.32),rgba(255,255,255,.9))!important}}
