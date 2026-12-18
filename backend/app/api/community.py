@@ -1,12 +1,15 @@
 from datetime import datetime, timezone
 import json
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
 from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Project, Report, User
 from app.services.reputation import award_points
+from app.db import SessionLocal
+from app.core.config import settings
+from app.core.security import jwt
 
 router = APIRouter(tags=["community"])
 
@@ -347,3 +350,145 @@ def add_group_members(group_id: int, payload: dict = Body(...), user: User = Dep
         added.append(target_id)
     db.commit()
     return {"status": "added", "added_user_ids": added, "members": db.query(GroupMember).filter(GroupMember.group_id == group_id).count()}
+
+
+# In-process WebSocket fan-out for live community chat. Messages are persisted before broadcast.
+class CommunitySocketHub:
+    def __init__(self):
+        self.rooms: dict[int, set[WebSocket]] = {}
+
+    async def connect(self, group_id: int, socket: WebSocket):
+        await socket.accept()
+        self.rooms.setdefault(group_id, set()).add(socket)
+
+    def disconnect(self, group_id: int, socket: WebSocket):
+        self.rooms.get(group_id, set()).discard(socket)
+        if not self.rooms.get(group_id):
+            self.rooms.pop(group_id, None)
+
+    async def broadcast(self, group_id: int, payload: dict):
+        stale = []
+        for socket in list(self.rooms.get(group_id, set())):
+            try:
+                await socket.send_json(payload)
+            except Exception:
+                stale.append(socket)
+        for socket in stale:
+            self.disconnect(group_id, socket)
+
+community_hub = CommunitySocketHub()
+
+
+@router.websocket("/groups/{group_id}/ws")
+async def group_chat_socket(websocket: WebSocket, group_id: int, token: str = Query(...)):
+    db = SessionLocal()
+    socket_user = None
+    try:
+        try:
+            claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+            socket_user_id = int(claims.get("sub", ""))
+            socket_user = db.get(User, socket_user_id)
+        except Exception:
+            socket_user = None
+        membership = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == socket_user.id)) if socket_user else None
+        if not socket_user or not socket_user.is_active or not membership or not db.get(Group, group_id):
+            await websocket.close(code=4403)
+            return
+        await community_hub.connect(group_id, websocket)
+        profile = socket_user.profile
+        sender_name = profile.display_name if profile else socket_user.email
+        while True:
+            data = await websocket.receive_json()
+            body = str(data.get("body", "")).strip() if isinstance(data, dict) else ""
+            if not body or len(body) > 4000:
+                await websocket.send_json({"type": "error", "message": "Message must contain 1–4000 characters."})
+                continue
+            # Refresh membership each message so removed members lose access immediately.
+            current_member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == socket_user.id))
+            if not current_member:
+                await websocket.close(code=4403)
+                break
+            from app.models import GroupMessage
+            message = GroupMessage(group_id=group_id, sender_id=socket_user.id, body=body)
+            db.add(message)
+            db.commit()
+            db.refresh(message)
+            result = {"type": "message", "id": message.id, "sender_id": socket_user.id, "sender_name": sender_name, "body": body, "created_at": message.created_at.isoformat()}
+            await community_hub.broadcast(group_id, result)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+    finally:
+        community_hub.disconnect(group_id, websocket)
+        db.close()
+
+
+@router.patch("/groups/{group_id}/members/{member_id}/role")
+def update_group_member_role(group_id: int, member_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Community not found.")
+    actor = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    target = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == member_id))
+    if not actor or actor.role != "owner":
+        raise HTTPException(403, "Only the community owner can change member roles.")
+    if not target:
+        raise HTTPException(404, "Community member not found.")
+    if member_id == group.owner_id:
+        raise HTTPException(400, "The community owner role cannot be changed here.")
+    role = str(payload.get("role", "")).lower()
+    if role not in {"admin", "moderator", "member"}:
+        raise HTTPException(422, "Choose admin, moderator or member.")
+    target.role = role
+    db.commit()
+    return {"user_id": member_id, "role": target.role}
+
+
+@router.delete("/groups/{group_id}/members/{member_id}")
+def remove_group_member(group_id: int, member_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Community not found.")
+    actor = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    target = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == member_id))
+    if not actor or not target:
+        raise HTTPException(404, "Community member not found.")
+    if member_id == group.owner_id:
+        raise HTTPException(400, "The community owner cannot be removed.")
+    if actor.role == "owner" or (actor.role == "admin" and target.role in {"moderator", "member"}) or (actor.role == "moderator" and target.role == "member") or member_id == user.id:
+        db.delete(target)
+        db.commit()
+        return {"status": "removed"}
+    raise HTTPException(403, "You do not have permission to remove this member.")
+
+
+@router.post("/groups/{group_id}/meetings", status_code=201)
+def create_group_meeting(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Meeting, MeetingInvite, GroupMessage
+    group = db.get(Group, group_id)
+    member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not group or not member:
+        raise HTTPException(404, "Community not found or you are not a member.")
+    if member.role not in {"owner", "admin", "moderator"}:
+        raise HTTPException(403, "Only community admins and moderators can schedule group meetings.")
+    title = str(payload.get("title", "")).strip()
+    starts_at = str(payload.get("starts_at", "")).strip()
+    if not title or len(title) > 160 or not starts_at:
+        raise HTTPException(422, "Meeting title and date/time are required.")
+    room_url = "https://meet.jit.si/Crosslore-" + __import__("secrets").token_urlsafe(9)
+    meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url)
+    db.add(meeting)
+    db.flush()
+    member_rows = db.scalars(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id != user.id)).all()
+    for row in member_rows:
+        db.add(MeetingInvite(meeting_id=meeting.id, invitee_id=row.user_id))
+        notify(db, row.user_id, "meeting", f"Community meeting invitation: {title[:180]} ({group.name[:100]})")
+    message = GroupMessage(group_id=group_id, sender_id=user.id, body=f"📅 MEETING_INVITE:{meeting.id}:{title}:{starts_at}")
+    db.add(message)
+    db.commit()
+    db.refresh(meeting)
+    return {"id": meeting.id, "title": meeting.title, "starts_at": meeting.starts_at, "room_url": meeting.room_url, "invited_members": len(member_rows)}
