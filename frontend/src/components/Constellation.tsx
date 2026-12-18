@@ -1,58 +1,25 @@
-/**
- * Hero illustration: people from four fields drawn as clusters. Most links stay
- * inside a field; the amber link is the one Crosslore found across fields.
- */
-const FIELDS = [
-  { name: "Health and science", color: "#3be0f0" },
-  { name: "Technology and data", color: "#9d8cff" },
-  { name: "Design and arts", color: "#6f8bff" },
-  { name: "Policy and business", color: "#c9cdf5" },
+/** A friendly, professional illustration of people connecting across disciplines. */
+const people = [
+  {x:112,y:150,skin:"#e9b99a",shirt:"#6978e8",hair:"#34415e"},
+  {x:390,y:118,skin:"#c98f70",shirt:"#59b8b0",hair:"#28334d"},
+  {x:185,y:345,skin:"#f0c9a7",shirt:"#e7a66c",hair:"#59617b"},
+  {x:425,y:350,skin:"#9c684f",shirt:"#9a85df",hair:"#26344d"},
 ];
-
-// [x, y, radius, field]
-const NODES: [number, number, number, number][] = [
-  [90, 150, 7, 0], [150, 230, 7, 0], [70, 290, 6, 0], [170, 110, 4, 0],
-  [360, 90, 7, 1], [440, 150, 5, 1], [300, 170, 7, 1], [480, 70, 4, 1],
-  [110, 400, 6, 2], [210, 360, 5, 2], [260, 450, 7, 2], [60, 450, 4, 2],
-  [450, 310, 6, 3], [380, 380, 5, 3], [500, 420, 5, 3], [330, 290, 4, 3],
-];
-
-const WITHIN: [number, number][] = [
-  [0, 1], [1, 2], [0, 3], [4, 5], [4, 6], [4, 7], [8, 9], [9, 10], [8, 11], [12, 13], [13, 14], [12, 15],
-];
-const ACROSS: [number, number][] = [[3, 4], [5, 15], [9, 1], [10, 13], [6, 15], [2, 8]];
-const MATCH: [number, number] = [1, 6];
-
-export default function Constellation() {
-  const [a, b] = [NODES[MATCH[0]], NODES[MATCH[1]]];
-  return (
-    <div className="cl-constellation">
-      <svg viewBox="0 0 560 500" role="img" aria-label="People from different fields connected by lines, with one highlighted match between a health researcher and a technologist">
-        {WITHIN.map(([i, j]) => (
-          <line key={`w${i}-${j}`} x1={NODES[i][0]} y1={NODES[i][1]} x2={NODES[j][0]} y2={NODES[j][1]} stroke="#2b3270" strokeWidth="1.2" />
-        ))}
-        {ACROSS.map(([i, j]) => (
-          <line key={`a${i}-${j}`} x1={NODES[i][0]} y1={NODES[i][1]} x2={NODES[j][0]} y2={NODES[j][1]} stroke="#3a4287" strokeWidth="1" strokeDasharray="2 5" />
-        ))}
-        <line className="cl-match-line" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#ffc470" strokeWidth="2" strokeLinecap="round" />
-        {NODES.map(([x, y, r, f], i) => (
-          <circle key={i} cx={x} cy={y} r={r} fill={FIELDS[f].color} opacity={i === MATCH[0] || i === MATCH[1] ? 1 : 0.85} />
-        ))}
-        {MATCH.map((i) => (
-          <circle key={`p${i}`} className="cl-ping" cx={NODES[i][0]} cy={NODES[i][1]} r={NODES[i][2] + 2} fill="none" stroke="#ffc470" strokeWidth="1.5" />
-        ))}
-      </svg>
-      <div className="cl-match-card">
-        <p style={{ color: "#ffc470", fontWeight: 650 }}>Example match</p>
-        <p style={{ marginTop: 4, color: "#eef0ff" }}>
-          Ananya Rao, a public health researcher, and Daniel Kim, a product strategist, both want better research practice.
-        </p>
-      </div>
-      <div className="cl-legend">
-        {FIELDS.map((f) => (
-          <span key={f.name}><i style={{ background: f.color }} />{f.name}</span>
-        ))}
-      </div>
-    </div>
-  );
+const FIELDS=[{name:"Health",color:"#59b8b0"},{name:"Technology",color:"#6978e8"},{name:"Creative",color:"#e7a66c"},{name:"Business",color:"#9a85df"}];
+export default function Constellation(){
+ return <div className="cl-constellation">
+  <svg viewBox="0 0 560 470" role="img" aria-label="Illustrated professionals from different fields connecting and collaborating">
+   <defs><linearGradient id="clBlob" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e5e9ff"/><stop offset=".55" stopColor="#e4f5f3"/><stop offset="1" stopColor="#fff0e4"/></linearGradient><linearGradient id="clLine" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#8c91ec"/><stop offset="1" stopColor="#62c5bd"/></linearGradient></defs>
+   <ellipse cx="278" cy="235" rx="240" ry="205" fill="url(#clBlob)" opacity=".82"/>
+   <ellipse className="cl-orbit" cx="280" cy="235" rx="205" ry="160" fill="none" stroke="#bfc9ef" strokeDasharray="3 9" strokeWidth="1.5"/>
+   <path d="M112 150 Q250 40 390 118 M112 150 Q240 330 185 345 M390 118 Q480 230 425 350 M185 345 Q310 420 425 350" fill="none" stroke="url(#clLine)" strokeWidth="2.5" strokeDasharray="6 8" className="cl-match-line"/>
+   <g className="cl-glow"><circle cx="280" cy="230" r="74" fill="#fff" opacity=".78"/><circle cx="280" cy="230" r="58" fill="#fff" stroke="#dfe5fb" strokeWidth="2"/><path d="M255 233c10-22 39-22 50 0M260 250c9 12 31 12 40 0" fill="none" stroke="#7c88df" strokeWidth="4" strokeLinecap="round"/><circle cx="264" cy="217" r="4" fill="#7c88df"/><circle cx="296" cy="217" r="4" fill="#7c88df"/></g>
+   {people.map((p,i)=><g key={i} className="cl-person cl-glow" transform={`translate(${p.x} ${p.y})`}><ellipse cx="0" cy="40" rx="37" ry="10" fill="#aeb9d8" opacity=".28"/><path d="M-32 37Q-29 4 0 4Q29 4 32 37Z" fill={p.shirt}/><rect x="-8" y="2" width="16" height="17" rx="7" fill={p.skin}/><circle cy="-15" r="23" fill={p.skin}/><path d="M-23-18Q-21-43 2-39Q25-37 24-14Q12-28-1-27Q-13-18-23-18" fill={p.hair}/><circle cx="-8" cy="-13" r="2" fill="#35405a"/><circle cx="8" cy="-13" r="2" fill="#35405a"/><path d="M-5-3Q0 1 5-3" fill="none" stroke="#9d665a" strokeWidth="1.6" strokeLinecap="round"/><circle cx="27" cy="22" r="8" fill="#fff" stroke="#dce3f6"/><path d="M24 22h6M27 19v6" stroke={p.shirt} strokeWidth="1.6" strokeLinecap="round"/></g>)}
+   <g className="cl-person"><circle cx="82" cy="275" r="17" fill="#fff" stroke="#dce4f4"/><path d="M75 275h14M82 268v14" stroke="#e5a15f" strokeWidth="2.5" strokeLinecap="round"/></g>
+   <g className="cl-person"><circle cx="474" cy="230" r="20" fill="#fff" stroke="#dce4f4"/><path d="M465 230l6 6 12-13" fill="none" stroke="#59b8b0" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></g>
+   <circle className="cl-ping" cx="280" cy="230" r="68" fill="none" stroke="#7e8ce8" strokeWidth="2"/>
+  </svg>
+  <div className="cl-match-card"><p style={{color:"#5969c8",fontWeight:750}}>A connection beyond industries</p><p style={{marginTop:4,color:"#52627f"}}>A researcher, a designer and a founder — different expertise, one shared idea.</p></div>
+  <div className="cl-legend">{FIELDS.map(f=><span key={f.name}><i style={{background:f.color}}/>{f.name}</span>)}</div>
+ </div>;
 }
