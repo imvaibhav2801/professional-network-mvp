@@ -202,3 +202,17 @@ class Opportunity(Base):
     apply_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     is_verified: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProfileShowcase(Base):
+    __tablename__ = "profile_showcases"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    experience: Mapped[str] = mapped_column(Text, default="[]")
+    education: Mapped[str] = mapped_column(Text, default="[]")
+    services: Mapped[str] = mapped_column(Text, default="[]")
+    portfolio: Mapped[str] = mapped_column(Text, default="[]")
+    achievements: Mapped[str] = mapped_column(Text, default="[]")
+    links: Mapped[str] = mapped_column(Text, default="[]")
+    availability: Mapped[str] = mapped_column(String(80), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
