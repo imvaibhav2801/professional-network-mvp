@@ -151,3 +151,34 @@ h1,h2,h3,.cl-logo {color:#080808!important}
 .bg-indigo-500,.bg-indigo-600,.bg-violet-500,.bg-violet-600 {background-color:#e1ff00!important;color:#080808!important}
 .border-indigo-400,.border-indigo-500,.border-violet-400,.border-violet-500 {border-color:#d9ed00!important}
 @media(max-width:640px){.cl-hero::before{background:linear-gradient(130deg,rgba(255,255,0,.32),rgba(255,255,255,.9))!important}}
+
+
+/* Final monochrome tab treatment: active navigation/tabs are black with white text. */
+.bg-accent-grad { background-image:none!important; background-color:#050505!important; color:#fff!important; }
+.cl-button-primary { background:#050505!important; color:#fff!important; }
+.cl-button-primary:hover,.bg-accent-grad:hover { background-color:#242424!important; color:#fff!important; }
+[role="tab"][aria-selected="true"],
+[role="tab"][data-state="active"],
+[data-state="active"][role="tab"],
+[aria-current="page"],
+.cl-tab-active,
+.tab-active {
+  background:#050505!important;
+  color:#fff!important;
+  border-color:#050505!important;
+}
+[role="tab"][aria-selected="false"],
+[role="tab"][data-state="inactive"] {
+  background:#fff!important;
+  color:#343434!important;
+  border-color:#e8e7b6!important;
+}
+.cl-shell nav button[aria-pressed="true"],
+.cl-shell nav button[aria-current="page"] {
+  background:#050505!important;
+  color:#fff!important;
+}
+.cl-shell nav button[aria-pressed="true"] svg,
+.cl-shell nav button[aria-current="page"] svg { color:#fff!important; }
+.cl-shell nav button:hover { color:#080808; }
+.focus\\:ring-indigo-500:focus,.focus\\:ring-violet-500:focus { --tw-ring-color:#050505!important; }
