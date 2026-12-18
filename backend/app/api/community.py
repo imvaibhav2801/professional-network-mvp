@@ -3,9 +3,10 @@ import json
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
+from app.services.feed import serialize_posts
 from app.db import get_db
-from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Project, Report, User
+from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Profile, Project, ProjectJoinRequest, Report, User
 from app.services.reputation import award_points
 
 router = APIRouter(tags=["community"])
@@ -14,14 +15,9 @@ def notify(db: Session, user_id: int, kind: str, message: str):
     db.add(Notification(user_id=user_id, kind=kind, message=message))
 
 @router.get("/posts")
-def list_posts(limit: int = Query(30, ge=1, le=100), db: Session = Depends(get_db)):
+def list_posts(limit: int = Query(30, ge=1, le=100), user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(Post).order_by(Post.created_at.desc()).limit(limit)).all()
-    output = []
-    for post in rows:
-        user = db.get(User, post.author_id)
-        profile = user.profile if user else None
-        output.append({"id": post.id, "body": post.body, "topic": post.topic, "created_at": post.created_at, "author": {"id": post.author_id, "name": profile.display_name if profile else user.email, "headline": profile.headline if profile else ""}})
-    return output
+    return serialize_posts(db, list(rows), user)
 
 @router.post("/posts", status_code=201)
 def create_post(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -59,8 +55,19 @@ def rsvp_event(event_id: int, user: User = Depends(get_current_user), db: Sessio
     return {"status": result}
 
 @router.get("/projects")
-def list_projects(db: Session = Depends(get_db)):
-    return [{"id": p.id, "title": p.title, "description": p.description, "skills_needed": json.loads(p.skills_needed or "[]"), "status": p.status, "owner_id": p.owner_id} for p in db.scalars(select(Project).order_by(Project.created_at.desc())).all()]
+def list_projects(user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    projects = db.scalars(select(Project).order_by(Project.created_at.desc())).all()
+    ids = [p.id for p in projects]
+    owners = {x.user_id: x.display_name for x in db.scalars(select(Profile).where(Profile.user_id.in_([p.owner_id for p in projects]))).all()} if projects else {}
+    requests = db.scalars(select(ProjectJoinRequest).where(ProjectJoinRequest.project_id.in_(ids))).all() if ids else []
+    out = []
+    for p in projects:
+        mine = next((r.status for r in requests if r.project_id == p.id and user and r.user_id == user.id), None)
+        out.append({"id": p.id, "title": p.title, "description": p.description, "skills_needed": json.loads(p.skills_needed or "[]"), "status": p.status, "owner_id": p.owner_id, "owner_name": owners.get(p.owner_id, "Crosslore member"),
+                    "members": sum(1 for r in requests if r.project_id == p.id and r.status == "accepted"),
+                    "pending_requests": sum(1 for r in requests if r.project_id == p.id and r.status == "pending") if user and user.id == p.owner_id else None,
+                    "my_request": mine, "is_owner": bool(user and user.id == p.owner_id)})
+    return out
 
 @router.post("/projects", status_code=201)
 def create_project(payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):

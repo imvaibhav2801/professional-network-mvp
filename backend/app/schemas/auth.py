@@ -5,6 +5,16 @@ class RegisterInput(BaseModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(min_length=2, max_length=80)
+    member_type: str = Field(default="professional", max_length=20)
+    ref: str | None = Field(default=None, max_length=32)
+
+    @field_validator("member_type")
+    @classmethod
+    def valid_member_type(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in {"professional", "learner", "both"}:
+            raise ValueError("Choose professional, learner or both")
+        return value
 
     @field_validator("email")
     @classmethod

@@ -10,6 +10,13 @@ class Settings(BaseSettings):
     access_token_minutes: int = 10080
     frontend_url: str = "http://localhost:3000"
     gemini_api_key: str = ""
+    rate_limit_enabled: bool = True
+    # Optional SMTP settings for verification and password-reset emails.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Crosslore <no-reply@crosslore.app>"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import Profile, ProfileShowcase, User
+from app.services.extras import extras_for
 from app.services.reputation import award_points, reputation_summary
 from app.schemas.profile import ProfileCreate, ProfileRead
 
@@ -69,6 +70,10 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
     blocked_ids.update(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
     blocked_ids.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
     candidates = db.scalars(select(Profile).where(Profile.user_id != user.id)).all()
+    extras = extras_for(db, [user.id] + [c.user_id for c in candidates])
+    my_extra = extras[user.id]
+    my_learning = {x.lower() for x in my_extra["learning"]}
+    my_offers = {x.lower() for x in my_extra["offers"]}
     ranked = []
     for candidate in candidates:
         if candidate.user_id in blocked_ids: continue
@@ -91,9 +96,18 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
         if complementary: why.append("similar collaboration goals")
         if cross_industry:
             why.append("brings a perspective from a different industry")
+        their = extras[candidate.user_id]
+        can_teach = my_learning & ({x.lower() for x in their["offers"]} | skills)
+        wants_yours = my_offers & {x.lower() for x in their["learning"]}
+        if can_teach:
+            score += 6
+            why.append("can help you learn: " + ", ".join(sorted(can_teach)[:3]))
+        if wants_yours:
+            score += 4
+            why.append("wants to learn what you offer: " + ", ".join(sorted(wants_yours)[:3]))
         ranked.append((score, candidate, "; ".join(why) or "Explore a new professional perspective"))
     ranked.sort(key=lambda item: item[0], reverse=True)
-    return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why} for score, p, why in ranked[:limit]]
+    return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why, "member_type": extras[p.user_id]["member_type"], "verified": extras[p.user_id]["verified"]} for score, p, why in ranked[:limit]]
 
 
 @router.get("/nearby/me")
@@ -131,6 +145,10 @@ def nearby_profiles(
         data["match_score"] = 0
         data["match_reason"] = f"Has listed {profile.location} as their area"
         result.append(data)
+    extras = extras_for(db, [r["user_id"] for r in result])
+    for r in result:
+        r["member_type"] = extras[r["user_id"]]["member_type"]
+        r["verified"] = extras[r["user_id"]]["verified"]
     return result
 
 
@@ -218,6 +236,10 @@ def connect_search(
             "interests": json.loads(p.interests or "[]"), "about": p.about,
             "match_score": percent, "match_reason": reason, "matched_terms": matched,
         })
+    extras = extras_for(db, [r["user_id"] for r in results])
+    for r in results:
+        r["member_type"] = extras[r["user_id"]]["member_type"]
+        r["verified"] = extras[r["user_id"]]["verified"]
     return results
 
 
