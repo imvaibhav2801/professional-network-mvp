@@ -1,7 +1,6 @@
 "use client";
 import Logo from "@/components/Logo";
 import Constellation from "@/components/Constellation";
-import FounderSection from "@/components/FounderSection";
 import {Icon} from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
 
@@ -56,7 +55,7 @@ export default function Home(){
  <aside className="hidden lg:block"><div className="sticky top-[94px] space-y-4"><div className="rounded-2xl border border-line bg-surface p-4"><div className="flex items-center gap-3"><Avatar name="Your profile" size="lg"/><div className="min-w-0"><b className="block truncate text-sm">{userName}</b><span className="text-xs text-muted">Professional community</span></div></div><a href="/onboarding" className="mt-4 block rounded-lg bg-surface-2 px-3 py-2.5 text-center text-xs font-semibold text-accent-ink">Edit identity basics ↗</a><a href="/profile/edit" className="mt-2 block rounded-lg border border-line px-3 py-2.5 text-center text-xs font-semibold text-accent-ink">Expand your profile ↗</a></div>
  <nav className="rounded-2xl border border-line bg-surface p-2">{nav.map(([name,ico])=>name==="Connect"?<a key={name} href="/connect" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-accent-ink hover:bg-surface-2"><Icon name={ico}/>{name}<span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">New</span></a>:<button key={name} onClick={()=>setSection(name)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${section===name?"bg-surface-2 text-accent-ink":"text-soft hover:bg-surface-2"}`}><Icon name={ico}/>{name}{name==="Messages"&&<span className="ml-auto h-2 w-2 rounded-full bg-accent"/>}</button>)}</nav>
  <div className="rounded-2xl border border-line bg-surface p-4"><div className="text-xs font-bold text-muted">AI workspace</div><a href="/ai-networking" className="mt-3 flex items-center justify-between text-xs font-semibold text-accent-ink">AI Discovery <span>↗</span></a><a href="/ai-collaboration" className="mt-3 flex items-center justify-between text-xs font-semibold text-accent-ink">Collaboration Studio <span>↗</span></a><a href="/perspective-lab" className="mt-3 flex items-center justify-between text-xs font-semibold text-accent-ink">Perspective Lab <span>↗</span></a><a href="/ai-profile" className="mt-3 flex items-center justify-between text-xs font-semibold text-accent-ink">Profile Coach <span>↗</span></a></div>
- <p className="px-2 text-xs leading-5 text-muted"><a href="/about" className="font-semibold text-accent-ink hover:underline">About</a> · Guidelines · Privacy · Help<br/>© 2026 Crosslore</p></div></aside>
+ <p className="px-2 text-xs leading-5 text-muted"><a href="/about" className="font-semibold text-accent-ink hover:underline">About the founder</a> · Guidelines · Privacy · Help<br/>© 2026 Crosslore</p></div></aside>
  <section className="min-w-0">
  <div className="mb-5 flex items-center justify-between gap-3"><div><h1 className="mt-1 text-[25px] font-semibold tracking-tight">{section}</h1><p className="mt-1 text-sm text-muted">{section==="Feed"?"Ideas and perspectives from across industries.":section==="Calls & meetings"?"Start a focused conversation, audio call or video meeting.":section==="Groups"?"Find your professional communities and shared interests.":"Build relationships through meaningful professional interactions."}</p></div><button onClick={()=>startCall(true)} className="hidden rounded-xl bg-accent-grad px-4 py-2.5 text-xs font-semibold text-white sm:block">Start a meeting</button></div>
  {notice&&<div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3 text-xs text-accent-ink"><span>{notice}</span><button onClick={()=>setNotice("")} aria-label="Dismiss">×</button></div>}
@@ -78,7 +77,18 @@ export default function Home(){
  <div className="rounded-2xl border border-line bg-surface p-5"><h3 className="text-sm font-semibold">Suggested communities</h3>{starterGroups.map(g=><button key={g.id} onClick={()=>setSection("Groups")} className="mt-4 block w-full text-left"><b className="block text-xs">{g.name}</b><span className="mt-1 block text-xs text-muted">{g.members} members · Explore</span></button>)}<button onClick={()=>setSection("Groups")} className="mt-4 text-xs font-semibold text-accent-ink">Explore all groups</button></div>
  <div className="rounded-2xl bg-accent-grad p-5 text-white"><div className="text-xs font-bold text-[#b8c9dc]">Crosslore AI</div><h3 className="mt-2 text-base font-semibold">Better questions. Better connections.</h3><p className="mt-2 text-xs leading-6 text-[#d2deea]">Get help finding complementary expertise and preparing thoughtful introductions.</p><a href="/ai-networking" className="mt-4 inline-block rounded-lg bg-surface px-3 py-2 text-xs font-semibold text-accent-ink">Try AI discovery ↗</a></div></aside>
  </div>
- <FounderSection/>
+ <footer className="border-t border-line bg-surface px-4 py-12 pb-24 sm:px-7 lg:pb-12">
+  <div className="mx-auto flex max-w-[1386px] flex-col justify-between gap-8 md:flex-row md:items-end">
+   <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-muted">Get in touch</p><h2 className="mt-3 text-3xl font-bold tracking-tight">Let’s build connections that matter.</h2><p className="mt-2 text-sm text-soft">For partnerships, feedback and professional enquiries.</p></div>
+   <div className="grid gap-3 text-sm md:min-w-[340px]">
+    <p className="font-semibold text-ink">Vaibhav Agarwal <span className="font-normal text-muted">· Founder, Crosslore</span></p>
+    <a href="tel:+918669174054" className="text-soft hover:text-ink">Phone: +91 86691 74054</a>
+    <a href="mailto:agarwalvaibhav2801@gmail.com" className="text-soft hover:text-ink">Email: agarwalvaibhav2801@gmail.com</a>
+    <a href="/about" className="mt-1 font-semibold text-accent-ink hover:underline">About the founder ↗</a>
+   </div>
+  </div>
+  <div className="mx-auto mt-9 max-w-[1386px] border-t border-line pt-5 text-xs text-muted">© 2026 Crosslore. Different worlds. Shared possibilities.</div>
+ </footer>
  <div className="cl-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-surface px-0.5 py-2 lg:hidden">{[["Feed","home"],["Discover","search"],["Opportunities","arrow"],["Messages","mail"],["Groups","grid"],["Calls & meetings","video"]].map(([n,i])=><button key={n} onClick={()=>setSection(n)} className={`flex flex-col items-center gap-1 text-[10px] ${section===n?"font-bold text-accent-ink":"text-muted"}`}><Icon name={i} size={20}/>{n==="Calls & meetings"?"Calls":n}</button>)}</div>
  </main>
 }
