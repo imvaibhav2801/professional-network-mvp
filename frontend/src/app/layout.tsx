@@ -11,7 +11,6 @@ export const metadata: Metadata = {
   },
   description: "Crosslore is an AI-powered professional ecosystem to discover people, find experts and service providers, build collaborations, join communities, explore opportunities and connect across industries.",
   applicationName: "Crosslore",
-  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: siteUrl,
