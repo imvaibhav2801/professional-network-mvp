@@ -1,3 +1,4 @@
+import re
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.models import Block, Post, PostComment, PostReaction, Profile, SavedPost, User
@@ -29,5 +30,6 @@ def serialize_posts(db: Session, rows: list[Post], user: User | None) -> list[di
             "author": authors.get(post.author_id) or {"id": post.author_id, "name": "Crosslore member", "headline": ""},
             "likes": likes.get(post.id, 0), "comments": comments.get(post.id, 0),
             "liked": post.id in liked, "saved": post.id in saved,
+            "tags": list(dict.fromkeys(t.lower() for t in re.findall(r"#([A-Za-z0-9_]{2,40})", post.body)))[:8],
         })
     return out

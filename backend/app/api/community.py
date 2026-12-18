@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.services.feed import serialize_posts
 from app.db import get_db
-from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Profile, Project, ProjectJoinRequest, Report, User
+from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Profile, Project, ProjectJoinRequest, Report, SavedOpportunity, User
 from app.services.reputation import award_points
 
 router = APIRouter(tags=["community"])
@@ -15,8 +15,12 @@ def notify(db: Session, user_id: int, kind: str, message: str):
     db.add(Notification(user_id=user_id, kind=kind, message=message))
 
 @router.get("/posts")
-def list_posts(limit: int = Query(30, ge=1, le=100), user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Post).order_by(Post.created_at.desc()).limit(limit)).all()
+def list_posts(limit: int = Query(30, ge=1, le=100), tag: str = Query(default="", max_length=60), user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    statement = select(Post).order_by(Post.created_at.desc()).limit(limit)
+    clean_tag = "".join(ch for ch in tag if ch.isalnum() or ch == "_")
+    if clean_tag:
+        statement = statement.where(Post.body.ilike(f"%#{clean_tag}%"))
+    rows = db.scalars(statement).all()
     return serialize_posts(db, list(rows), user)
 
 @router.post("/posts", status_code=201)
@@ -278,15 +282,16 @@ def respond_to_meeting(meeting_id: int, payload: dict = Body(...), user: User = 
 
 
 @router.get("/opportunities")
-def list_opportunities(category: str = Query(default=""), q: str = Query(default="", max_length=100), db: Session = Depends(get_db)):
+def list_opportunities(category: str = Query(default=""), q: str = Query(default="", max_length=100), user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     statement = select(Opportunity).order_by(Opportunity.created_at.desc()).limit(200)
     if category and category.lower() != "all":
         statement = statement.where(Opportunity.category == category)
     rows = db.scalars(statement).all()
+    flags = {s.opportunity_id: s for s in db.scalars(select(SavedOpportunity).where(SavedOpportunity.user_id == user.id)).all()} if user else {}
     needle = q.strip().lower()
     if needle:
         rows = [item for item in rows if needle in " ".join([item.title, item.category, item.opportunity_type, item.organizer, item.description, item.eligibility, item.location]).lower()]
-    return [{"id": item.id, "title": item.title, "category": item.category, "opportunity_type": item.opportunity_type, "organizer": item.organizer, "description": item.description, "eligibility": item.eligibility, "location": item.location, "deadline": item.deadline, "apply_url": item.apply_url, "is_verified": item.is_verified, "created_at": item.created_at} for item in rows]
+    return [{"id": item.id, "title": item.title, "category": item.category, "opportunity_type": item.opportunity_type, "organizer": item.organizer, "description": item.description, "eligibility": item.eligibility, "location": item.location, "deadline": item.deadline, "apply_url": item.apply_url, "is_verified": item.is_verified, "created_at": item.created_at, "saved": bool(flags.get(item.id) and flags[item.id].saved), "applied": bool(flags.get(item.id) and flags[item.id].applied)} for item in rows]
 
 
 @router.post("/opportunities", status_code=201)

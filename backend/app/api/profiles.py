@@ -7,6 +7,7 @@ from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import Profile, ProfileShowcase, User
 from app.services.extras import extras_for
+from app.services.visibility import members_only_ids
 from app.services.reputation import award_points, reputation_summary
 from app.schemas.profile import ProfileCreate, ProfileRead
 
@@ -48,8 +49,12 @@ def my_reputation(user: User = Depends(get_current_user), db: Session = Depends(
     return reputation_summary(db, user.id)
 
 @router.get("/", response_model=list[ProfileRead])
-def discover_profiles(q: str | None = Query(default=None, max_length=100), industry: str | None = Query(default=None, max_length=80), limit: int = Query(default=30, ge=1, le=100), db: Session = Depends(get_db)):
+def discover_profiles(q: str | None = Query(default=None, max_length=100), industry: str | None = Query(default=None, max_length=80), limit: int = Query(default=30, ge=1, le=100), viewer: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     statement = select(Profile)
+    if viewer is None:
+        hidden = members_only_ids(db)
+        if hidden:
+            statement = statement.where(Profile.user_id.not_in(hidden))
     if q:
         term = f"%{q.strip()}%"
         statement = statement.where(or_(Profile.display_name.ilike(term), Profile.headline.ilike(term), Profile.industry.ilike(term), Profile.role.ilike(term), Profile.skills.ilike(term), Profile.interests.ilike(term), Profile.about.ilike(term)))
@@ -186,6 +191,8 @@ def connect_search(
     blocked_ids = set(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all()) if user else set()
     if user:
         blocked_ids.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
+    if not user:
+        blocked_ids |= members_only_ids(db)
     candidates = db.scalars(select(Profile).where(Profile.user_id != (user.id if user else -1))).all()
     ranked = []
     loc = (location or "").strip().lower()
@@ -279,16 +286,16 @@ def update_my_showcase(payload: ShowcasePayload, user: User = Depends(get_curren
 
 
 @router.get("/{profile_id}/showcase")
-def get_public_showcase(profile_id: int, db: Session = Depends(get_db)):
+def get_public_showcase(profile_id: int, viewer: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     profile = db.get(Profile, profile_id)
-    if not profile:
+    if not profile or (viewer is None and profile.user_id in members_only_ids(db)):
         raise HTTPException(404, "Profile not found")
     item = db.scalar(select(ProfileShowcase).where(ProfileShowcase.user_id == profile.user_id))
     return serialize_showcase(item)
 
 
 @router.get("/{profile_id}", response_model=ProfileRead)
-def public_profile(profile_id: int, db: Session = Depends(get_db)):
+def public_profile(profile_id: int, viewer: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     profile = db.get(Profile, profile_id)
-    if not profile: raise HTTPException(404, "Profile not found")
+    if not profile or (viewer is None and profile.user_id in members_only_ids(db)): raise HTTPException(404, "Profile not found")
     return serialize(profile)

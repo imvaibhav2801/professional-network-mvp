@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.models import EmailToken, Invite, ProfileMeta
+from app.models import EmailToken, Invite, ProfileMeta, UserSettings
 
 MEMBER_TYPES = {"professional", "learner", "both"}
 
@@ -18,11 +18,13 @@ def _load(value: str | None) -> list:
 def extras_for(db: Session, user_ids: list[int]) -> dict[int, dict]:
     """Member type, teach/learn lists and verified badge for many users in two queries."""
     ids = list({int(i) for i in user_ids})
-    out = {i: {"member_type": "professional", "offers": [], "learning": [], "verified": False} for i in ids}
+    out = {i: {"member_type": "professional", "offers": [], "learning": [], "verified": False, "open_to": [], "open_note": ""} for i in ids}
     if not ids:
         return out
     for meta in db.scalars(select(ProfileMeta).where(ProfileMeta.user_id.in_(ids))).all():
         out[meta.user_id].update(member_type=meta.member_type or "professional", offers=_load(meta.offers), learning=_load(meta.learning))
+    for st in db.scalars(select(UserSettings).where(UserSettings.user_id.in_(ids))).all():
+        out[st.user_id].update(open_to=_load(st.open_to), open_note=st.open_note or "")
     for uid in db.scalars(select(EmailToken.user_id).where(EmailToken.kind == "verify", EmailToken.used_at.is_not(None), EmailToken.user_id.in_(ids))).all():
         out[uid]["verified"] = True
     return out
