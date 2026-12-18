@@ -33,7 +33,7 @@ class InstitutionInput(BaseModel):
     contact_email: str = Field(default="",max_length=255)
 
 class MembershipInput(BaseModel):
-    role: str = Field(default="student",max_length=30)
+    role: str = Field(default="student",pattern="^(student|alumni)$")
     department: str = Field(default="",max_length=120)
 
 class PostInput(BaseModel):
@@ -122,7 +122,17 @@ def review_membership(institution_id:int,request_id:int,status:str=Query(...,pat
     db.commit()
     return {"status":status}
 
-@router.get("/{institution_id}/posts")
+
+@router.patch("/{institution_id}/members/{member_user_id}/role")
+def update_member_role(institution_id:int,member_user_id:int,role:str=Query(...,pattern="^(admin|faculty|staff|student|alumni)$"),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    inst=db.get(Institution,institution_id)
+    if not inst or inst.owner_id!=user.id: raise HTTPException(403,"Only the institution owner can assign official roles.")
+    row=db.scalar(select(InstitutionMember).where(InstitutionMember.institution_id==institution_id,InstitutionMember.user_id==member_user_id,InstitutionMember.status=="approved"))
+    if not row: raise HTTPException(404,"Approved member not found.")
+    row.role=role
+    db.commit()
+    return {"user_id":member_user_id,"role":role}
+\n@router.get("/{institution_id}/posts")
 def institution_posts(institution_id:int,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     inst=db.get(Institution,institution_id)
     if not inst: raise HTTPException(404,"Institution not found.")
