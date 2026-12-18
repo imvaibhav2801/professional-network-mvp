@@ -319,7 +319,7 @@ def list_group_members(group_id: int, user: User = Depends(get_current_user), db
     for row in rows:
         member_user = db.get(User, row.user_id)
         profile = member_user.profile if member_user else None
-        result.append({"user_id": row.user_id, "display_name": profile.display_name if profile else (member_user.email if member_user else "Member"), "headline": profile.headline if profile else "", "role": row.role})
+        result.append({"user_id": row.user_id, "display_name": profile.display_name if profile else (member_user.email if member_user else "Member"), "headline": profile.headline if profile else "", "role": row.role, "is_me": row.user_id == user.id})
     return result
 
 
