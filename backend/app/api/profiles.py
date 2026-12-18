@@ -215,11 +215,11 @@ def connect_search(
                 continue
             score += 5
         if score:
-            ranked.append((score, profile, matched[:8]))
+            ranked.append((score, profile, matched[:8], services, portfolio, available))
     ranked.sort(key=lambda x: (x[0], x[1].updated_at or x[1].created_at), reverse=True)
     max_score = ranked[0][0] if ranked else 1
     results = []
-    for raw_score, p, matched in ranked[:limit]:
+    for raw_score, p, matched, services, portfolio, available in ranked[:limit]:
         percent = min(99, max(40, round(raw_score / max_score * 100)))
         reason = "Relevant experience or skills: " + ", ".join(matched[:4]) if matched else "Profile relevance"
         results.append({
