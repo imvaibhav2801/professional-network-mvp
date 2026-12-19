@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     # Comma-separated account emails allowed to review verification requests.
     verification_admin_emails: str = ""
-    # Comma-separated account emails allowed to review course provider and listing applications.\n    learning_admin_emails: str = ""
+    # Comma-separated account emails allowed to review course provider and listing applications.
+    learning_admin_emails: str = ""
     rate_limit_enabled: bool = True
     # Google sign-in. Leave empty to hide the "Continue with Google" button.
     google_client_id: str = ""
