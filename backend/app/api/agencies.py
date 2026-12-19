@@ -208,7 +208,7 @@ def list_agency_messages(enquiry_id: int, user: User = Depends(get_current_user)
     for row in rows:
         sender = db.get(User, row.sender_id)
         profile = db.scalar(select(Profile).where(Profile.user_id == row.sender_id))
-        output.append({"id": row.id, "sender_id": row.sender_id, "sender_name": profile.display_name if profile else (sender.email if sender else "Member"), "body": row.body, "attachment_url": row.attachment_url, "attachment_name": row.attachment_name, "created_at": row.created_at})
+        output.append({"id": row.id, "sender_id": row.sender_id, "is_me": row.sender_id == user.id, "sender_name": profile.display_name if profile else (sender.email if sender else "Member"), "body": row.body, "attachment_url": row.attachment_url, "attachment_name": row.attachment_name, "created_at": row.created_at})
     return output
 
 class AgencyMessageInput(BaseModel):
