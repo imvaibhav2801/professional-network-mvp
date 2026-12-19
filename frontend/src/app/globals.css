@@ -182,3 +182,106 @@ h1,h2,h3,.cl-logo {color:#080808!important}
 .cl-shell nav button[aria-current="page"] svg { color:#fff!important; }
 .cl-shell nav button:hover { color:#080808; }
 .focus\\:ring-indigo-500:focus,.focus\\:ring-violet-500:focus { --tw-ring-color:#050505!important; }
+
+
+/* Crosslore component definition: clearly separated tabs, cards and content panels. */
+:root {
+  --cl-border-strong: #d8d7a2;
+  --cl-border-soft: #e9e8d2;
+  --cl-border-active: #111111;
+  --cl-panel-shadow: 0 5px 18px rgba(20,20,0,.045);
+}
+
+/* Tab groups and individual tab controls */
+[role="tablist"],
+div:has(> [role="tab"]) {
+  border: 1px solid var(--cl-border-strong) !important;
+  border-radius: 13px;
+  padding: 4px;
+  background: rgba(255,255,255,.82);
+}
+[role="tab"],
+[role="tablist"] > button,
+div:has(> [role="tab"]) > button,
+div:has(> button[aria-selected]) > button {
+  border: 1px solid #deddbb !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  color: #303020 !important;
+}
+[role="tab"][aria-selected="true"],
+[role="tab"][data-state="active"],
+[role="tablist"] > button[aria-selected="true"],
+div:has(> [role="tab"]) > [aria-selected="true"],
+div:has(> button[aria-selected]) > button[aria-selected="true"] {
+  border-color: #050505 !important;
+  background: #050505 !important;
+  color: #fff !important;
+  box-shadow: 0 2px 7px rgba(0,0,0,.14);
+}
+[role="tab"]:focus-visible,
+[role="tablist"] > button:focus-visible {
+  outline: 2px solid #d2e900 !important;
+  outline-offset: 2px;
+}
+
+/* Visible boundaries for actual content surfaces, not layout-only wrappers. */
+.cl-card,
+article,
+section,
+aside,
+[class~="bg-surface"],
+[class~="bg-white"],
+[class~="bg-chip"],
+[class~="bg-surface-2"],
+[class*="rounded-xl"][class*="bg-"],
+[class*="rounded-2xl"][class*="bg-"],
+[class*="rounded-lg"][class*="bg-"] {
+  border-color: var(--cl-border-soft);
+}
+.cl-card,
+article,
+[class~="bg-surface"],
+[class~="bg-white"],
+[class~="bg-surface-2"],
+[class*="rounded-xl"][class*="bg-"],
+[class*="rounded-2xl"][class*="bg-"] {
+  box-shadow: var(--cl-panel-shadow);
+}
+.cl-card { border: 1px solid var(--cl-border-strong) !important; }
+section, article, aside {
+  border-radius: 16px;
+}
+section[class*="bg-"], article[class*="bg-"], aside[class*="bg-"] {
+  border: 1px solid var(--cl-border-soft);
+}
+
+/* Inputs and dropdowns should read as distinct controls. */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  border: 1px solid #d8d7b5;
+  border-radius: 9px;
+  background-color: #fff;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus,
+select:focus {
+  border-color: #111 !important;
+  box-shadow: 0 0 0 3px rgba(225,255,0,.28);
+}
+
+/* Buttons have a crisp edge; preserve the black primary action treatment. */
+button {
+  border-color: #e1e0c5;
+}
+button:disabled { cursor: not-allowed; }
+.bg-accent-grad,
+.cl-button-primary {
+  border: 1px solid #050505 !important;
+}
+.cl-button-secondary {
+  border: 1px solid #d8d7b5 !important;
+}
+
+/* Keep nested layout containers clean; borders belong to visible panels and controls. */
