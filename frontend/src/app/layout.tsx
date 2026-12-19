@@ -12,6 +12,12 @@ export const metadata: Metadata = {
   },
   description: "Crosslore is an AI-powered professional ecosystem to discover people, find experts and service providers, build collaborations, join communities, explore opportunities and connect across industries.",
   applicationName: "Crosslore",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
+  manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     url: siteUrl,
