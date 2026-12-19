@@ -113,7 +113,7 @@ export default function ConnectButton({ userId, name, state, context, profileId,
       control = <span className="inline-flex items-center gap-2"><span className={`${base} border border-line text-soft`}>Request sent</span><button type="button" disabled={busy} onClick={withdraw} className="text-xs font-semibold text-muted underline underline-offset-2 hover:text-ink disabled:opacity-50">Withdraw</button></span>;
       break;
     case "pending_in":
-      control = <button type="button" disabled={busy} onClick={accept} className={`${base} bg-accent text-white hover:brightness-110 disabled:opacity-50`}>Accept their request</button>;
+      control = <button type="button" disabled={busy} onClick={accept} className={`${base} bg-accent-grad text-white hover:brightness-110 disabled:opacity-50`}>Accept their request</button>;
       break;
     case "cooldown":
       control = <span className={`${base} border border-line text-muted`} title={current.retry_after ? `You can ask again after ${new Date(current.retry_after).toLocaleDateString()}` : undefined}>Request not accepted</span>;
@@ -122,7 +122,7 @@ export default function ConnectButton({ userId, name, state, context, profileId,
       control = <span className={`${base} border border-line text-muted`}>Unavailable</span>;
       break;
     default:
-      control = <button ref={trigger} type="button" onClick={openComposer} className={`${base} bg-accent text-white hover:brightness-110`}>Connect</button>;
+      control = <button ref={trigger} type="button" onClick={openComposer} className={`${base} bg-accent-grad text-white hover:brightness-110`}>Connect</button>;
   }
 
   return (
@@ -144,7 +144,7 @@ export default function ConnectButton({ userId, name, state, context, profileId,
             {error && <p role="alert" className="mt-3 rounded-lg bg-amber-400/10 p-3 text-xs text-amber-200">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={close} className="rounded-lg border border-line px-4 py-2.5 text-xs font-semibold text-soft">Cancel</button>
-              <button type="button" onClick={send} disabled={busy} className="rounded-lg bg-accent px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send request"}</button>
+              <button type="button" onClick={send} disabled={busy} className="rounded-lg bg-accent-grad px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send request"}</button>
             </div>
           </div>
         </div>

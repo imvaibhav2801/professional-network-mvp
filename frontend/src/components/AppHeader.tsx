@@ -47,7 +47,7 @@ export default function AppHeader({ active }: { active?: string }) {
               <a key={l.href} href={l.href} aria-current={active === l.href ? "page" : undefined} className={`relative flex flex-col items-center rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${active === l.href ? "bg-surface-2 text-ink" : "text-soft hover:bg-surface-2"}`}>
                 <Icon name={l.icon} size={18} />
                 <span className="hidden md:block">{l.label}</span>
-                {n > 0 && <span className="absolute right-0.5 top-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 text-white">{n > 9 ? "9+" : n}</span>}
+                {n > 0 && <span className="absolute right-0.5 top-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 text-ink">{n > 9 ? "9+" : n}</span>}
               </a>
             );
           })}

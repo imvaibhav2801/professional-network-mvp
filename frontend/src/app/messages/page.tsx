@@ -79,7 +79,7 @@ export default function MessagesPage() {
               <button key={c.user_id} onClick={() => setTarget(c.user_id)} className={`flex w-full items-center gap-3 px-4 py-3 text-left ${target === c.user_id ? "bg-surface-2" : "hover:bg-surface-2"}`}>
                 <Avatar id={c.profile_id} name={c.display_name} size={44} />
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm">{c.display_name}</b><span className="block truncate text-xs text-muted">{c.last_message || "Start a conversation"}</span></span>
-                {c.unread > 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-white">{c.unread}</span>}
+                {c.unread > 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-ink">{c.unread}</span>}
               </button>))}
             {loaded && !list.length && <p className="p-6 text-sm text-muted">No conversations yet. Message someone from <a href="/network" className="font-semibold text-accent-ink underline">your network</a>.</p>}
           </aside>
