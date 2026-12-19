@@ -20,3 +20,4 @@ __pycache__/
 # OS and editor files
 .DS_Store
 .vscode/
+*.tsbuildinfo
