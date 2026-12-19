@@ -11,6 +11,7 @@ const links:{href:string;label:string;icon:string;badge?:keyof Unread}[]=[
  {href:"/",label:"Home",icon:"home"},
  {href:"/network",label:"Network",icon:"users",badge:"requests"},
  {href:"/opportunities",label:"Jobs",icon:"briefcase"},
+ {href:"/learn",label:"Learn",icon:"book"},
  {href:"/messages",label:"Messages",icon:"mail",badge:"messages"},
  {href:"/settings",label:"Settings",icon:"settings"},
 ];
@@ -52,6 +53,6 @@ export default function AppHeader({active}:{active?:string}){
     {!signedIn&&<a href="/login" className="ml-1 rounded-lg bg-accent-grad px-4 py-2 text-xs font-semibold text-white">Sign in</a>}
    </nav>
   </div>
-  {pathname!=="/"&&<nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-black/10 bg-white/95 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur-xl sm:hidden">{[{href:"/",label:"Home",icon:"home"},{href:"/discover",label:"Discover",icon:"search"},{href:"/opportunities",label:"Explore",icon:"arrow"},{href:"/messages",label:"Messages",icon:"mail"},{href:signedIn?"/notifications":"/login",label:signedIn?"Alerts":"Sign in",icon:signedIn?"bell":"settings"}].map(item=><a key={item.href} href={item.href} aria-current={pathname===item.href?"page":undefined} className={`flex min-w-0 flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-semibold ${pathname===item.href?"text-black":"text-neutral-500"}`}><Icon name={item.icon} size={19}/><span>{item.label}</span>{item.href==="/notifications"&&notificationCount>0&&<span className="absolute right-[5%] top-1 h-2 w-2 rounded-full bg-[#e1ff00]"/>}</a>)}</nav>}
+  {pathname!=="/"&&<nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-black/10 bg-white/95 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur-xl sm:hidden">{[{href:"/",label:"Home",icon:"home"},{href:"/discover",label:"Discover",icon:"search"},{href:"/learn",label:"Learn",icon:"book"},{href:"/opportunities",label:"Explore",icon:"arrow"},{href:"/messages",label:"Messages",icon:"mail"},{href:signedIn?"/notifications":"/login",label:signedIn?"Alerts":"Sign in",icon:signedIn?"bell":"settings"}].map(item=><a key={item.href} href={item.href} aria-current={pathname===item.href?"page":undefined} className={`flex min-w-0 flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-semibold ${pathname===item.href?"text-black":"text-neutral-500"}`}><Icon name={item.icon} size={19}/><span>{item.label}</span>{item.href==="/notifications"&&notificationCount>0&&<span className="absolute right-[5%] top-1 h-2 w-2 rounded-full bg-[#e1ff00]"/>}</a>)}</nav>}
  </header>;
 }
