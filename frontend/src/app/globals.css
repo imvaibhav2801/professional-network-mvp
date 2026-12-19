@@ -239,3 +239,10 @@ select:focus {
 .bg-accent-grad {
   border: 1px solid #050505 !important;
 }
+
+
+@keyframes crosslore-progress {
+  0% { transform: translateX(-110%); }
+  55% { transform: translateX(145%); }
+  100% { transform: translateX(290%); }
+}
