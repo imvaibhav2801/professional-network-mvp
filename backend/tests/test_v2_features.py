@@ -117,7 +117,9 @@ def test_feed_reactions_comments_saves(client):
     b, hb = make_user(client, "Ned")
     post = client.post("/api/v1/posts", headers=ha, json={"body": "How do clinicians and designers work together?", "topic": "Research"}).json()
     pid = post["id"]
-    assert client.post(f"/api/v1/posts/{pid}/react", headers=hb).json() == {"liked": True, "likes": 1}
+    reacted = client.post(f"/api/v1/posts/{pid}/react", headers=hb).json()
+    assert reacted["liked"] is True and reacted["likes"] == 1 and reacted["my_reaction"] == "like"
+    assert reacted["reactions"]["like"] == 1
     assert client.post(f"/api/v1/posts/{pid}/comments", headers=hb, json={"body": "Start with shared problems."}).status_code == 201
     assert client.post(f"/api/v1/posts/{pid}/save", headers=hb).json() == {"saved": True}
     mine = next(p for p in client.get("/api/v1/posts", headers=hb).json() if p["id"] == pid)
@@ -126,7 +128,8 @@ def test_feed_reactions_comments_saves(client):
     # anonymous visitors still see the feed, just without personal state
     anon = next(p for p in client.get("/api/v1/posts").json() if p["id"] == pid)
     assert anon["liked"] is False
-    assert client.post(f"/api/v1/posts/{pid}/react", headers=hb).json() == {"liked": False, "likes": 0}
+    unreacted = client.post(f"/api/v1/posts/{pid}/react", headers=hb).json()
+    assert unreacted["liked"] is False and unreacted["likes"] == 0 and unreacted["my_reaction"] is None
     assert any("commented" in n["message"] for n in client.get("/api/v1/notifications", headers=ha).json())
 
 

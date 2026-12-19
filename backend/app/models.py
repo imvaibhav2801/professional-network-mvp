@@ -629,3 +629,107 @@ class ProfileExtra(Base):
     volunteering: Mapped[str] = mapped_column(Text, default="[]")
     website: Mapped[str] = mapped_column(String(200), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PostMedia(Base):
+    __tablename__ = "post_media"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    content_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    filename: Mapped[str] = mapped_column(String(180), default="")
+    alt_text: Mapped[str] = mapped_column(String(300), default="")
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+
+class PostReactionChoice(Base):
+    __tablename__ = "post_reaction_choices"
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="uq_post_reaction_choice"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    reaction: Mapped[str] = mapped_column(String(20), nullable=False, default="like")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TrustVerification(Base):
+    __tablename__ = "trust_verifications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    verification_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    claim: Mapped[str] = mapped_column(String(240), nullable=False)
+    evidence_url: Mapped[str] = mapped_column(String(1000), default="")
+    evidence_note: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewer_note: Mapped[str] = mapped_column(String(1000), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CourseProvider(Base):
+    __tablename__ = "course_providers"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    provider_type: Mapped[str] = mapped_column(String(40), default="independent_instructor")
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    website: Mapped[str] = mapped_column(String(1000), default="")
+    contact_email: Mapped[str] = mapped_column(String(255), default="")
+    location: Mapped[str] = mapped_column(String(180), default="")
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    reviewer_note: Mapped[str] = mapped_column(String(1000), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class LearningCourse(Base):
+    __tablename__ = "learning_courses"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("course_providers.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(220), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(100), default="Other", index=True)
+    level: Mapped[str] = mapped_column(String(40), default="All levels")
+    format: Mapped[str] = mapped_column(String(30), default="online")
+    price: Mapped[str] = mapped_column(String(60), default="Free")
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
+    duration: Mapped[str] = mapped_column(String(80), default="")
+    language: Mapped[str] = mapped_column(String(60), default="English")
+    certificate: Mapped[bool] = mapped_column(Boolean, default=False)
+    purchase_url: Mapped[str] = mapped_column(String(1200), nullable=False)
+    image_url: Mapped[str] = mapped_column(String(1200), default="")
+    tags: Mapped[str] = mapped_column(Text, default="[]")
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+class CourseCommunity(Base):
+    __tablename__ = "course_communities"
+    __table_args__ = (UniqueConstraint("course_id", "group_id", name="uq_course_community"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("learning_courses.id", ondelete="CASCADE"), index=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+
+
+class CourseClick(Base):
+    __tablename__ = "course_clicks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("learning_courses.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    source: Mapped[str] = mapped_column(String(80), default="learn")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class CoursePartnershipLead(Base):
+    __tablename__ = "course_partnership_leads"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organisation: Mapped[str] = mapped_column(String(180), nullable=False)
+    contact_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    work_email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    website: Mapped[str] = mapped_column(String(1000), default="")
+    organisation_type: Mapped[str] = mapped_column(String(60), default="learning_platform")
+    catalogue_size: Mapped[str] = mapped_column(String(60), default="")
+    categories: Mapped[str] = mapped_column(Text, default="")
+    partnership_goal: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="new", index=True)
+    internal_note: Mapped[str] = mapped_column(String(1200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

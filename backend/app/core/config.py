@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     access_token_minutes: int = 10080
     frontend_url: str = "http://localhost:3000"
     gemini_api_key: str = ""
+    # Comma-separated account emails allowed to review verification requests.
+    verification_admin_emails: str = ""
+    # Comma-separated account emails allowed to review course provider and listing applications.
+    learning_admin_emails: str = ""
     rate_limit_enabled: bool = True
     # Google sign-in. Leave empty to hide the "Continue with Google" button.
     google_client_id: str = ""

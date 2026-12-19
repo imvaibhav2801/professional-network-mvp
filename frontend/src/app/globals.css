@@ -182,3 +182,67 @@ h1,h2,h3,.cl-logo {color:#080808!important}
 .cl-shell nav button[aria-current="page"] svg { color:#fff!important; }
 .cl-shell nav button:hover { color:#080808; }
 .focus\\:ring-indigo-500:focus,.focus\\:ring-violet-500:focus { --tw-ring-color:#050505!important; }
+
+
+/* Refined borders: use outlines only on interactive controls and distinct content cards. */
+.cl-card {
+  border: 1px solid #e7e5c9 !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.045) !important;
+}
+.cl-card:hover {
+  border-color: #cbd900 !important;
+}
+
+/* Keep tab groups open and uncluttered; outline only each tab. */
+[role="tablist"] {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 6px;
+}
+[role="tab"],
+[role="tablist"] > button {
+  border: 1px solid #e6e4c8 !important;
+  border-radius: 10px !important;
+}
+[role="tab"][aria-selected="true"],
+[role="tab"][data-state="active"],
+[role="tablist"] > button[aria-selected="true"] {
+  border-color: #050505 !important;
+  background: #050505 !important;
+  color: #fff !important;
+}
+
+/* Forms need a clear edge; avoid adding borders to every button or layout div. */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  border: 1px solid #d9d7b8;
+  border-radius: 9px;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #111 !important;
+  box-shadow: 0 0 0 2px rgba(225,255,0,.22);
+}
+
+/* Separate the main header from page content without boxing in navigation. */
+.cl-topbar,
+.cl-page-header {
+  border-bottom: 1px solid #e9e7c9 !important;
+}
+.cl-button-secondary {
+  border: 1px solid #e5e3c7 !important;
+}
+.cl-button-primary,
+.bg-accent-grad {
+  border: 1px solid #050505 !important;
+}
+
+
+@keyframes crosslore-progress {
+  0% { transform: translateX(-110%); }
+  55% { transform: translateX(145%); }
+  100% { transform: translateX(290%); }
+}

@@ -1,15 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
-import { api, getToken } from "@/lib/api";
+import { API, api, getToken } from "@/lib/api";
 
 export type FeedPost = {
   id: number; body: string; topic?: string; created_at?: string;
   author?: { id: number; profile_id?: number; name: string; headline?: string };
-  likes?: number; comments?: number; liked?: boolean; saved?: boolean; tags?: string[]; example?: boolean;
+  likes?: number; comments?: number; liked?: boolean; my_reaction?: string | null; reactions?: Record<string, number>; saved?: boolean; tags?: string[]; example?: boolean;
 };
 type Comment = { id: number; body: string; created_at: string; author: { id: number; name: string } };
+type MediaItem = { id:number; kind:"image"|"video"; url:string; alt_text?:string };
 
 function ago(iso?: string) {
   if (!iso) return "";
@@ -29,6 +30,9 @@ export default function PostCard({ post, meId, onTag, onDeleted, onNotice }: { p
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(post.body);
   const [busy, setBusy] = useState(false);
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [reactionMenu, setReactionMenu] = useState(false);
+  useEffect(() => { if (!post.example) api<MediaItem[]>(`/posts/${post.id}/media`, {auth:false}).then(setMedia).catch(()=>{}); }, [post.id, post.example]);
   const name = p.author?.name || "Crosslore member";
   const own = meId !== null && p.author?.id === meId && !p.example;
 
@@ -37,7 +41,8 @@ export default function PostCard({ post, meId, onTag, onDeleted, onNotice }: { p
     if (!getToken()) { window.location.href = "/login"; return; }
     try { await fn(); } catch (e) { onNotice(e instanceof Error ? e.message : "Something went wrong."); }
   }
-  const react = () => guard(async () => { const r = await api<{ liked: boolean; likes: number }>(`/posts/${p.id}/react`, { method: "POST" }); setP((v) => ({ ...v, liked: r.liked, likes: r.likes })); });
+  const reactionOptions = [{id:"like",label:"Like",emoji:"👍"},{id:"celebrate",label:"Celebrate",emoji:"🎉"},{id:"support",label:"Support",emoji:"🤝"},{id:"love",label:"Love",emoji:"❤️"},{id:"insightful",label:"Insightful",emoji:"💡"},{id:"curious",label:"Curious",emoji:"🤔"}];
+  const react = (reaction: string) => guard(async () => { const r = await api<{ liked:boolean; likes:number; my_reaction:string|null; reactions:Record<string,number> }>(`/posts/${p.id}/react`, { method: "POST", body: {reaction} }); setP(v=>({...v,liked:r.liked,likes:r.likes,my_reaction:r.my_reaction,reactions:r.reactions})); setReactionMenu(false); });
   const save = () => guard(async () => { const r = await api<{ saved: boolean }>(`/posts/${p.id}/save`, { method: "POST" }); setP((v) => ({ ...v, saved: r.saved })); onNotice(r.saved ? "Saved. Find it under Saved." : "Removed from saved."); });
   async function toggleComments() {
     setOpen((o) => !o);
@@ -67,14 +72,15 @@ export default function PostCard({ post, meId, onTag, onDeleted, onNotice }: { p
         <span className="ml-auto flex items-center gap-2 text-xs text-muted">{p.example ? <span className="rounded-md bg-surface-2 px-2 py-0.5">Example</span> : ago(p.created_at)}
           {own && !editing && <><button onClick={() => setEditing(true)} aria-label="Edit post" className="hover:text-ink"><Icon name="edit" size={14} /></button><button onClick={remove} aria-label="Delete post" className="hover:text-ink"><Icon name="trash" size={14} /></button></>}</span>
       </div>
+      {media.length > 0 && <div className={`my-3 grid gap-2 ${media.length > 1 ? "sm:grid-cols-2" : "grid-cols-1"}`}>{media.map(item => <div key={item.id} className="overflow-hidden rounded-xl border border-line bg-surface-2">{item.kind === "video" ? <video src={`${API}${item.url}`} controls playsInline preload="metadata" className="max-h-[520px] w-full bg-black"/> : <img src={`${API}${item.url}`} alt={item.alt_text || "Post attachment"} loading="lazy" className="max-h-[520px] w-full object-contain"/>}</div>)}</div>}
       {p.topic && <span className="mt-4 inline-flex rounded-md bg-surface-2 px-2.5 py-1 text-xs font-semibold text-accent-ink">{p.topic}</span>}
       {editing ? (
         <div className="my-3"><textarea value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit post text" className="min-h-24 w-full rounded-xl bg-surface-2 p-3 text-sm outline-none" /><div className="mt-2 flex justify-end gap-2"><button onClick={() => { setEditing(false); setDraft(p.body); }} className="rounded-lg border border-line px-3 py-1.5 text-xs">Cancel</button><button onClick={saveEdit} disabled={!draft.trim()} className="rounded-lg bg-accent-grad px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Save changes</button></div></div>
       ) : <p className="my-3 whitespace-pre-wrap text-sm leading-7 text-soft">{p.body}</p>}
       {!!p.tags?.length && <div className="mb-3 flex flex-wrap gap-2">{p.tags.map((t) => <button key={t} onClick={() => onTag(t)} className="text-xs font-semibold text-accent-ink hover:underline">#{t}</button>)}</div>}
-      {!p.example && ((p.likes || 0) > 0 || (p.comments || 0) > 0) && <p className="mb-2 text-xs text-muted">{(p.likes || 0) > 0 && `${p.likes} appreciated`}{(p.likes || 0) > 0 && (p.comments || 0) > 0 && " · "}{(p.comments || 0) > 0 && `${p.comments} comment${p.comments === 1 ? "" : "s"}`}</p>}
+      {!p.example && ((p.likes || 0) > 0 || (p.comments || 0) > 0) && <p className="mb-2 text-xs text-muted">{(p.likes || 0) > 0 && `${p.likes} reaction${p.likes === 1 ? "" : "s"}`}{(p.likes || 0) > 0 && (p.comments || 0) > 0 && " · "}{(p.comments || 0) > 0 && `${p.comments} comment${p.comments === 1 ? "" : "s"}`}</p>}
       <div className="flex flex-wrap gap-1 border-t border-line pt-2 text-xs text-muted">
-        <button onClick={react} aria-pressed={!!p.liked} className={`${btn} ${p.liked ? "font-semibold text-accent-ink" : ""}`}><Icon name="heart" size={15} /> {p.liked ? "Appreciated" : "Appreciate"}</button>
+        <div className="relative"><button onClick={() => setReactionMenu(v=>!v)} aria-expanded={reactionMenu} aria-label="Choose a reaction" className={`${btn} ${p.liked ? "font-semibold text-accent-ink" : ""}`}>{reactionOptions.find(x=>x.id===p.my_reaction)?.emoji || "👍"} {reactionOptions.find(x=>x.id===p.my_reaction)?.label || "React"}</button>{reactionMenu && <div className="absolute bottom-full left-0 z-20 mb-2 flex gap-1 rounded-2xl border border-line bg-surface p-2 shadow-xl">{reactionOptions.map(option=><button key={option.id} title={option.label} aria-label={option.label} onClick={()=>react(option.id)} className={`flex flex-col items-center rounded-xl px-2 py-1.5 text-lg transition hover:-translate-y-1 hover:bg-surface-2 ${p.my_reaction===option.id?"bg-surface-2":""}`}><span>{option.emoji}</span><span className="text-[9px] text-muted">{option.label}</span></button>)}</div>}</div>
         <button onClick={toggleComments} aria-expanded={open} className={btn}><Icon name="comment" size={15} /> Comment</button>
         <button onClick={share} className={btn}><Icon name="share" size={15} /> Share</button>
         <button onClick={save} aria-pressed={!!p.saved} className={`${btn} ${p.saved ? "font-semibold text-accent-ink" : ""}`}><Icon name="bookmark" size={15} /> {p.saved ? "Saved" : "Save"}</button>

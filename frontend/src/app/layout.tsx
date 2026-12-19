@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import NavigationProgress from "@/components/NavigationProgress";
 
 const siteUrl = "https://crosslore-git-main-heeben.vercel.app";
 
@@ -11,6 +12,12 @@ export const metadata: Metadata = {
   },
   description: "Crosslore is an AI-powered professional ecosystem to discover people, find experts and service providers, build collaborations, join communities, explore opportunities and connect across industries.",
   applicationName: "Crosslore",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
+  manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     url: siteUrl,
@@ -55,5 +62,5 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous"/>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"/>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}/>
-  </head><body>{children}</body></html>;
+  </head><body><NavigationProgress/>{children}</body></html>;
 }

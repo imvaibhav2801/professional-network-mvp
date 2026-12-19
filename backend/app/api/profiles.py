@@ -1,6 +1,6 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
@@ -271,11 +271,30 @@ class ShowcasePayload(BaseModel):
     links: list[dict] = Field(default_factory=list, max_length=20)
     availability: str = Field(default="", max_length=80)
 
+    @field_validator("links")
+    @classmethod
+    def validate_profile_images(cls, links: list[dict]) -> list[dict]:
+        for link in links:
+            if not isinstance(link, dict):
+                raise ValueError("Each profile link must be an object")
+            if link.get("type") in ("__avatar__", "__cover__"):
+                value = link.get("url", "")
+                if not isinstance(value, str) or not value.startswith("data:image/webp;base64,"):
+                    raise ValueError("Profile photos and cover images must be uploaded as WebP images")
+                if len(value) > 2_800_000:
+                    raise ValueError("Profile images must be smaller than 2 MB after processing")
+        return links
+
 
 def serialize_showcase(item: ProfileShowcase | None) -> dict:
     if not item:
-        return {"experience": [], "education": [], "services": [], "portfolio": [], "achievements": [], "links": [], "availability": ""}
-    return {key: json.loads(getattr(item, key) or "[]") for key in ("experience", "education", "services", "portfolio", "achievements", "links")} | {"availability": item.availability or ""}
+        return {"experience": [], "education": [], "services": [], "portfolio": [], "achievements": [], "links": [], "languages": [], "career_preferences": [], "availability": ""}
+    values = {key: json.loads(getattr(item, key) or "[]") for key in ("experience", "education", "services", "portfolio", "achievements", "links")}
+    stored_links = values["links"]
+    values["languages"] = [{"name": link.get("label", ""), "proficiency": link.get("description", "Conversational")} for link in stored_links if link.get("type") == "__language__" and link.get("label")]
+    values["career_preferences"] = [link.get("label", "") for link in stored_links if link.get("type") == "__career__" and link.get("label")]
+    values["links"] = [link for link in stored_links if link.get("type") not in ("__language__", "__career__")]
+    return values | {"availability": item.availability or ""}
 
 
 @router.get("/me/showcase")

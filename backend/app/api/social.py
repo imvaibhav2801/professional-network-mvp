@@ -1,9 +1,10 @@
+import asyncio
 import base64
 import binascii
 import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select
@@ -12,9 +13,11 @@ from app.api.deps import get_current_user, get_optional_user
 from app.api.profile_extra import serialize as serialize_extra
 from app.core import ratelimit
 from app.core.security import hash_password, verify_password
-from app.db import get_db
+from app.db import get_db, SessionLocal
+from app.core.config import settings
+from app.core.security import jwt
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
-                        PostReaction, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
+                        PostReaction, PostMedia, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
                         ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember, ProfileExtra)
 from app.services.extras import extras_for
 from app.services.visibility import blocked_ids, can_view_profile, connected_ids, display_names, members_only_ids
@@ -336,6 +339,41 @@ def conversations(user: User = Depends(get_current_user), db: Session = Depends(
     return out
 
 
+@router.websocket("/inbox/ws")
+async def inbox_websocket(websocket: WebSocket, token: str = Query(...)):
+    """Authenticated inbox updates; database checks are scoped to this socket."""
+    await websocket.accept()
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        user_id = int(payload.get("sub", ""))
+        with SessionLocal() as db:
+            account = db.get(User, user_id)
+            if not account or not account.is_active:
+                await websocket.close(code=4401)
+                return
+        previous = None
+        while True:
+            with SessionLocal() as db:
+                counts = {
+                    "messages": db.scalar(select(func.count()).select_from(Message).where(Message.receiver_id == user_id, Message.is_read.is_(False))) or 0,
+                    "notifications": db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == user_id, Notification.is_read.is_(False))) or 0,
+                    "requests": db.scalar(select(func.count()).select_from(ConnectionRequest).where(ConnectionRequest.receiver_id == user_id, ConnectionRequest.status == "pending")) or 0,
+                }
+                latest = db.scalar(select(func.max(Notification.id)).where(Notification.user_id == user_id)) or 0
+            state = {**counts, "latest_notification_id": latest}
+            if state != previous:
+                await websocket.send_json(state)
+                previous = state
+            await asyncio.sleep(15)
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        try:
+            await websocket.close(code=4401)
+        except Exception:
+            pass
+
+
 @router.get("/inbox/unread")
 def unread_counts(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return {
@@ -345,10 +383,31 @@ def unread_counts(user: User = Depends(get_current_user), db: Session = Depends(
     }
 
 
+@router.get("/notifications")
+def list_notifications(limit: int = Query(default=50, ge=1, le=100), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(Notification)
+        .where(Notification.user_id == user.id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(limit)
+    ).all()
+    return [{"id": n.id, "kind": n.kind, "message": n.message, "is_read": n.is_read, "created_at": n.created_at} for n in rows]
+
+
+@router.patch("/notifications/{notification_id}/read")
+def mark_notification_read(notification_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.get(Notification, notification_id)
+    if not row or row.user_id != user.id:
+        raise HTTPException(404, "Notification not found")
+    if not row.is_read:
+        row.is_read = True
+        db.commit()
+    return {"id": row.id, "is_read": row.is_read}
+
+
 @router.post("/notifications/read-all")
 def read_all(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    for n in db.scalars(select(Notification).where(Notification.user_id == user.id, Notification.is_read.is_(False))).all():
-        n.is_read = True
+    db.query(Notification).filter(Notification.user_id == user.id, Notification.is_read.is_(False)).update({Notification.is_read: True}, synchronize_session=False)
     db.commit()
     return {"status": "ok"}
 
@@ -560,5 +619,69 @@ def delete_account(payload: dict = Body(...), user: User = Depends(get_current_u
     if not verify_password(str(payload.get("password", "")), user.password_hash):
         raise HTTPException(403, "Your password is incorrect.")
     db.delete(user)  # every table that references a user cascades, so nothing personal is left behind
+    db.commit()
+    return {"status": "deleted"}
+
+# ---------------------------------------------------------------- post media
+
+POST_MEDIA_LIMITS = {"image/jpeg": 8_000_000, "image/png": 8_000_000, "image/webp": 8_000_000, "video/mp4": 20_000_000, "video/webm": 20_000_000, "video/quicktime": 20_000_000}
+
+def _post_media_type(data: bytes) -> str | None:
+    if data.startswith(b"\xff\xd8\xff"): return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"): return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP": return "image/webp"
+    if len(data) > 12 and data[4:8] == b"ftyp":
+        return "video/quicktime" if data[8:12] == b"qt  " else "video/mp4"
+    if data.startswith(b"\x1a\x45\xdf\xa3"): return "video/webm"
+    return None
+
+@router.post("/posts/{post_id}/media", status_code=201)
+def upload_post_media(post_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    post = db.get(Post, post_id)
+    if not post or post.author_id != user.id:
+        raise HTTPException(404, "Post not found")
+    ratelimit.check(f"post-media:{user.id}", 30, 3600)
+    count = db.scalar(select(func.count()).select_from(PostMedia).where(PostMedia.post_id == post_id)) or 0
+    if count >= 4:
+        raise HTTPException(413, "A post can contain up to four photos or videos.")
+    raw = str(payload.get("data_url", ""))
+    if len(raw) > 27_000_000:
+        raise HTTPException(413, "This file is too large. Choose a smaller file.")
+    match = re.fullmatch(r"data:(image/(?:jpeg|png|webp)|video/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)", raw)
+    if not match:
+        raise HTTPException(422, "Choose a JPEG, PNG, WebP, MP4, WebM or MOV file.")
+    try:
+        data = base64.b64decode(match.group(2), validate=True)
+    except binascii.Error:
+        raise HTTPException(422, "The selected file could not be read.")
+    content_type = _post_media_type(data)
+    if not content_type or content_type not in POST_MEDIA_LIMITS or len(data) > POST_MEDIA_LIMITS.get(content_type, 0):
+        raise HTTPException(413, "Unsupported file or size limit exceeded. Photos: 8 MB; videos: 20 MB.")
+    row = PostMedia(post_id=post_id, content_type=content_type, filename=str(payload.get("filename", ""))[:180], alt_text=str(payload.get("alt_text", ""))[:300], data=data)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "kind": "video" if content_type.startswith("video/") else "image", "url": f"/api/v1/posts/{post_id}/media/{row.id}", "content_type": content_type, "alt_text": row.alt_text}
+
+@router.get("/posts/{post_id}/media")
+def list_post_media(post_id: int, db: Session = Depends(get_db)):
+    if not db.get(Post, post_id):
+        raise HTTPException(404, "Post not found")
+    rows = db.scalars(select(PostMedia).where(PostMedia.post_id == post_id).order_by(PostMedia.id.asc())).all()
+    return [{"id": row.id, "kind": "video" if row.content_type.startswith("video/") else "image", "url": f"/api/v1/posts/{post_id}/media/{row.id}", "content_type": row.content_type, "alt_text": row.alt_text} for row in rows]
+
+@router.get("/posts/{post_id}/media/{media_id}")
+def get_post_media(post_id: int, media_id: int, db: Session = Depends(get_db)):
+    row = db.get(PostMedia, media_id)
+    if not row or row.post_id != post_id:
+        raise HTTPException(404, "Media not found")
+    return Response(content=row.data, media_type=row.content_type, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
+
+@router.delete("/posts/{post_id}/media/{media_id}")
+def delete_post_media(post_id: int, media_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    post, row = db.get(Post, post_id), db.get(PostMedia, media_id)
+    if not post or post.author_id != user.id or not row or row.post_id != post_id:
+        raise HTTPException(404, "Media not found")
+    db.delete(row)
     db.commit()
     return {"status": "deleted"}
