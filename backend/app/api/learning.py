@@ -156,7 +156,7 @@ def my_provider(user: User = Depends(get_current_user), db: Session = Depends(ge
         return None
     return provider_json(row)
 
-@router.get("/providers/{provider_id}")
+@router.get("/provider/{provider_id}")
 def provider_detail(provider_id: int, db: Session = Depends(get_db)):
     row = db.get(CourseProvider, provider_id)
     if not row or row.status != "approved":
