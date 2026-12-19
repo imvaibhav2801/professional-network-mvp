@@ -431,3 +431,28 @@ class InstitutionSubmission(Base):
     status: Mapped[str] = mapped_column(String(20), default="submitted")
     feedback: Mapped[str] = mapped_column(Text, default="")
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class AgencyProfile(Base):
+    __tablename__ = "agency_profiles"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("company_pages.id", ondelete="CASCADE"), unique=True, index=True)
+    specialisations: Mapped[str] = mapped_column(Text, default="[]")
+    services: Mapped[str] = mapped_column(Text, default="[]")
+    portfolio: Mapped[str] = mapped_column(Text, default="[]")
+    team_size: Mapped[str] = mapped_column(String(40), default="")
+    service_areas: Mapped[str] = mapped_column(String(300), default="")
+    starting_price: Mapped[str] = mapped_column(String(100), default="")
+    contact_email: Mapped[str] = mapped_column(String(255), default="")
+    availability: Mapped[str] = mapped_column(String(80), default="Open to enquiries")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class AgencyEnquiry(Base):
+    __tablename__ = "agency_enquiries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("company_pages.id", ondelete="CASCADE"), index=True)
+    requester_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject: Mapped[str] = mapped_column(String(180), nullable=False)
+    details: Mapped[str] = mapped_column(Text, nullable=False)
+    budget: Mapped[str] = mapped_column(String(100), default="")
+    status: Mapped[str] = mapped_column(String(20), default="new")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
