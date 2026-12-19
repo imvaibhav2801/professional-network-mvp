@@ -68,8 +68,13 @@ def categories(db: Session = Depends(get_db)):
     return [{"name": name, "count": count} for name, count in rows]
 
 @router.get("/communities")
-def communities(db: Session = Depends(get_db)):
-    rows = db.scalars(select(Group).order_by(Group.name.asc()).limit(300)).all()
+def communities(user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    stmt = select(Group)
+    if user:
+        stmt = stmt.where((Group.owner_id == user.id) | Group.id.in_(select(GroupMember.group_id).where(GroupMember.user_id == user.id)))
+    else:
+        stmt = stmt.where(Group.id == -1)
+    rows = db.scalars(stmt.order_by(Group.name.asc()).limit(300)).all()
     return [{"id": row.id, "name": row.name, "category": row.category} for row in rows]
 
 @router.get("/courses")
