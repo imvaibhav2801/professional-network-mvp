@@ -101,3 +101,41 @@ def my_agency_enquiries(user:User=Depends(get_current_user),db:Session=Depends(g
     ids=[x.id for x in owned]
     rows=db.scalars(select(AgencyEnquiry).where(AgencyEnquiry.company_id.in_(ids)).order_by(AgencyEnquiry.created_at.desc())).all() if ids else []
     return [{"id":x.id,"company_id":x.company_id,"requester_id":x.requester_id,"subject":x.subject,"details":x.details,"budget":x.budget,"status":x.status,"created_at":x.created_at} for x in rows]
+
+
+def owned_company(company_id:int,user:User,db:Session):
+    company=db.get(CompanyPage,company_id)
+    if not company or company.owner_id!=user.id:
+        raise HTTPException(404,"Agency workspace not found.")
+    return company
+
+@router.get("/dashboard/overview")
+def agency_dashboard(user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    companies=db.scalars(select(CompanyPage).join(AgencyProfile,AgencyProfile.company_id==CompanyPage.id).where(CompanyPage.owner_id==user.id)).all()
+    output=[]
+    for company in companies:
+        agency=db.scalar(select(AgencyProfile).where(AgencyProfile.company_id==company.id))
+        leads=db.scalars(select(AgencyEnquiry).where(AgencyEnquiry.company_id==company.id).order_by(AgencyEnquiry.created_at.desc()).limit(100)).all()
+        pending=db.scalars(select(CompanyMember).where(CompanyMember.company_id==company.id,CompanyMember.status=="pending")).all()
+        team=db.scalars(select(CompanyMember).where(CompanyMember.company_id==company.id,CompanyMember.status=="approved")).all()
+        output.append({"agency":agency_json(agency,company),"metrics":{"total_enquiries":len(leads),"new_enquiries":sum(1 for x in leads if x.status=="new"),"active_enquiries":sum(1 for x in leads if x.status in {"contacted","proposal","in_progress"}),"won_enquiries":sum(1 for x in leads if x.status=="won"),"team_members":len(team)+1,"pending_team_requests":len(pending)},"enquiries":[{"id":x.id,"requester_id":x.requester_id,"requester_name":((db.scalar(select(Profile).where(Profile.user_id==x.requester_id))).display_name if db.scalar(select(Profile).where(Profile.user_id==x.requester_id)) else "Crosslore member"),"subject":x.subject,"details":x.details,"budget":x.budget,"status":x.status,"created_at":x.created_at} for x in leads],"team":[{"id":x.id,"user_id":x.user_id,"name":((db.scalar(select(Profile).where(Profile.user_id==x.user_id))).display_name if db.scalar(select(Profile).where(Profile.user_id==x.user_id)) else "Crosslore member"),"role":x.role,"status":x.status} for x in pending+team]})
+    return output
+
+@router.patch("/dashboard/enquiries/{enquiry_id}")
+def update_agency_enquiry(enquiry_id:int,status:str=Query(...,pattern="^(new|contacted|proposal|in_progress|won|lost|closed)$"),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    row=db.get(AgencyEnquiry,enquiry_id)
+    if not row: raise HTTPException(404,"Enquiry not found.")
+    owned_company(row.company_id,user,db)
+    row.status=status
+    db.commit()
+    return {"id":row.id,"status":row.status}
+
+@router.patch("/dashboard/team-requests/{request_id}")
+def review_agency_team_request(request_id:int,status:str=Query(...,pattern="^(approved|rejected)$"),role:str=Query(default="Employee",max_length=80),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    member=db.get(CompanyMember,request_id)
+    if not member: raise HTTPException(404,"Team request not found.")
+    owned_company(member.company_id,user,db)
+    member.status=status
+    if status=="approved": member.role=role.strip() or "Employee"
+    db.commit()
+    return {"id":member.id,"status":member.status,"role":member.role}
