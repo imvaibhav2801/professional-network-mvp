@@ -91,7 +91,7 @@ def send_agency_enquiry(agency_id:int,payload:EnquiryInput,user:User=Depends(get
     if company.owner_id==user.id: raise HTTPException(400,"You cannot enquire with your own agency.")
     row=AgencyEnquiry(company_id=company.id,requester_id=user.id,subject=payload.subject.strip(),details=payload.details.strip(),budget=payload.budget.strip())
     db.add(row)
-    db.add(Notification(user_id=company.owner_id,title="New agency enquiry",body=f"{payload.subject.strip()} — open your agency workspace to review this enquiry.",kind="agency_enquiry",target_url="/agencies"))
+    db.add(Notification(user_id=company.owner_id,kind="agency_enquiry",message=f"New enquiry for {company.name}: {payload.subject.strip()}"))
     db.commit(); db.refresh(row)
     return {"id":row.id,"status":row.status,"message":"Your enquiry has been sent."}
 
