@@ -344,10 +344,31 @@ def unread_counts(user: User = Depends(get_current_user), db: Session = Depends(
     }
 
 
+@router.get("/notifications")
+def list_notifications(limit: int = Query(default=50, ge=1, le=100), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(Notification)
+        .where(Notification.user_id == user.id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(limit)
+    ).all()
+    return [{"id": n.id, "kind": n.kind, "message": n.message, "is_read": n.is_read, "created_at": n.created_at} for n in rows]
+
+
+@router.patch("/notifications/{notification_id}/read")
+def mark_notification_read(notification_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.get(Notification, notification_id)
+    if not row or row.user_id != user.id:
+        raise HTTPException(404, "Notification not found")
+    if not row.is_read:
+        row.is_read = True
+        db.commit()
+    return {"id": row.id, "is_read": row.is_read}
+
+
 @router.post("/notifications/read-all")
 def read_all(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    for n in db.scalars(select(Notification).where(Notification.user_id == user.id, Notification.is_read.is_(False))).all():
-        n.is_read = True
+    db.query(Notification).filter(Notification.user_id == user.id, Notification.is_read.is_(False)).update({Notification.is_read: True}, synchronize_session=False)
     db.commit()
     return {"status": "ok"}
 
