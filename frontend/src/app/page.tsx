@@ -92,6 +92,6 @@ export default function Home(){
   </div>
   <div className="mx-auto mt-9 max-w-[1386px] border-t border-line pt-5 text-xs text-muted">© 2026 Crosslore. Different worlds. Shared possibilities.</div>
  </footer>
- <div className="cl-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-surface px-0.5 py-2 lg:hidden">{[["Feed","home"],["Discover","search"],["Opportunities","arrow"],["Messages","mail"],["Groups","grid"],["Calls & meetings","video"]].map(([n,i])=><button key={n} onClick={()=>setSection(n)} className={`flex flex-col items-center gap-1 text-[10px] ${section===n?"font-bold text-accent-ink":"text-muted"}`}><Icon name={i} size={20}/>{n==="Calls & meetings"?"Calls":n}</button>)}</div>
+ <div className="cl-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-line bg-surface px-0.5 py-2 lg:hidden">{[["Feed","home"],["Discover","search"],["Learn","book"],["Opportunities","arrow"],["Messages","mail"],["Groups","grid"],["Calls & meetings","video"]].map(([n,i])=><button key={n} onClick={()=>setSection(n)} className={`flex flex-col items-center gap-1 text-[10px] ${section===n?"font-bold text-accent-ink":"text-muted"}`}><Icon name={i} size={20}/>{n==="Calls & meetings"?"Calls":n}</button>)}</div>
  </main>
 }
