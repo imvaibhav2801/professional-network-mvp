@@ -94,7 +94,7 @@ export default function LoginPage() {
           <p className="mt-2 text-sm text-muted">Meet people beyond your industry and build meaningful professional relationships.</p>
           <div className="mt-6 grid grid-cols-2 rounded-lg bg-chip p-1 text-sm">
             <button type="button" onClick={() => { setMode("register"); setMessage(""); }} className={`rounded-md py-2 ${mode === "register" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>Create account</button>
-            <button type="button" onClick={() => { setMode("login"); setMessage(""); }} className={`rounded-md py-2 ${mode === "login" ? "bg-black text-white font-semibold shadow-sm" : "text-muted"}`}>Sign in</button>
+            <button type="button" onClick={() => { setMode("login"); setMessage(""); }} style={mode === "login" ? { backgroundColor: "#050505", color: "#ffffff" } : undefined} className={`rounded-md py-2 ${mode === "login" ? "font-semibold shadow-sm" : "text-muted"}`}>Sign in</button>
           </div>
           {googleId && <div className="mb-5 mt-5"><div ref={googleBox} className="flex min-h-[44px] justify-center" /><div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div></div>}
           <form onSubmit={submit} className="mt-5 space-y-4">
@@ -102,7 +102,7 @@ export default function LoginPage() {
             {mode === "register" && <label className="block text-sm font-medium">I am joining Crosslore as<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Choose your category</option>{accountPaths.map(x=><option key={x}>{x}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">You can add multiple roles and interests after creating your account.</span></label>}
             <label className="block text-sm font-medium">Email address<input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
             <label className="block text-sm font-medium">Password<input required minLength={8} type="password" value={password} onChange={e => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="At least 8 characters" /></label>
-            <button disabled={busy} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
+            <button disabled={busy} style={mode === "login" ? { backgroundColor: "#050505", backgroundImage: "none", color: "#ffffff" } : undefined} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
           {mode === "login" && <a href="/forgot-password" className="mt-3 block text-center text-xs font-semibold text-accent-ink underline">Forgot your password?</a>}
           {message && <p role="status" className="mt-4 rounded-lg bg-chip p-3 text-sm text-accent-ink">{message}</p>}
