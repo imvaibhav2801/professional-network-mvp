@@ -19,6 +19,7 @@ from app.api.hub import router as hub_router
 from app.api.institutions import router as institutions_router
 from app.api.agencies import router as agencies_router
 from app.api.trust import router as trust_router
+from app.api.learning import router as learning_router
 import app.models  # noqa: F401 - registers ORM models with Base.metadata
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Crosslore professional discovery and collaboration API")
@@ -50,6 +51,7 @@ app.include_router(hub_router, prefix=settings.api_v1_prefix)
 app.include_router(institutions_router, prefix=settings.api_v1_prefix)
 app.include_router(agencies_router, prefix=settings.api_v1_prefix)
 app.include_router(trust_router, prefix=settings.api_v1_prefix)
+app.include_router(learning_router, prefix=settings.api_v1_prefix)
 
 @app.on_event("startup")
 def create_tables():
