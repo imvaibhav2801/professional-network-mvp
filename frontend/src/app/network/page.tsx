@@ -57,8 +57,8 @@ export default function NetworkPage() {
           <h1 className="text-2xl font-semibold tracking-tight">My network</h1>
           {error && <p role="alert" className="mt-3 rounded-lg border border-line bg-surface-2 p-3 text-sm">{error}</p>}
           {note && <p role="status" className="mt-3 rounded-lg border border-line bg-surface-2 p-3 text-sm">{note}</p>}
-          <div className="mt-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
-            {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === k ? "border-ink text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
+          <div className="cl-tabs mt-4" role="tablist">
+            {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="cl-tab">{l}</button>)}
           </div>
           <div className="mt-4 space-y-3">
             {tab === "invitations" && incoming.map((r) => (
