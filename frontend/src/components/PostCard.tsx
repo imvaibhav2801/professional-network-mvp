@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
-import { api, getToken } from "@/lib/api";
+import { API, api, getToken } from "@/lib/api";
 
 export type FeedPost = {
   id: number; body: string; topic?: string; created_at?: string;
@@ -10,6 +10,7 @@ export type FeedPost = {
   likes?: number; comments?: number; liked?: boolean; saved?: boolean; tags?: string[]; example?: boolean;
 };
 type Comment = { id: number; body: string; created_at: string; author: { id: number; name: string } };
+type MediaItem = { id:number; kind:"image"|"video"; url:string; alt_text?:string };
 
 function ago(iso?: string) {
   if (!iso) return "";
@@ -29,6 +30,8 @@ export default function PostCard({ post, meId, onTag, onDeleted, onNotice }: { p
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(post.body);
   const [busy, setBusy] = useState(false);
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  useEffect(() => { if (!post.example) api<MediaItem[]>(`/posts/${post.id}/media`, {auth:false}).then(setMedia).catch(()=>{}); }, [post.id, post.example]);
   const name = p.author?.name || "Crosslore member";
   const own = meId !== null && p.author?.id === meId && !p.example;
 
@@ -67,6 +70,7 @@ export default function PostCard({ post, meId, onTag, onDeleted, onNotice }: { p
         <span className="ml-auto flex items-center gap-2 text-xs text-muted">{p.example ? <span className="rounded-md bg-surface-2 px-2 py-0.5">Example</span> : ago(p.created_at)}
           {own && !editing && <><button onClick={() => setEditing(true)} aria-label="Edit post" className="hover:text-ink"><Icon name="edit" size={14} /></button><button onClick={remove} aria-label="Delete post" className="hover:text-ink"><Icon name="trash" size={14} /></button></>}</span>
       </div>
+      {media.length > 0 && <div className={`my-3 grid gap-2 ${media.length > 1 ? "sm:grid-cols-2" : "grid-cols-1"}`}>{media.map(item => <div key={item.id} className="overflow-hidden rounded-xl border border-line bg-surface-2">{item.kind === "video" ? <video src={`${API}${item.url}`} controls playsInline preload="metadata" className="max-h-[520px] w-full bg-black"/> : <img src={`${API}${item.url}`} alt={item.alt_text || "Post attachment"} loading="lazy" className="max-h-[520px] w-full object-contain"/>}</div>)}</div>}
       {p.topic && <span className="mt-4 inline-flex rounded-md bg-surface-2 px-2.5 py-1 text-xs font-semibold text-accent-ink">{p.topic}</span>}
       {editing ? (
         <div className="my-3"><textarea value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit post text" className="min-h-24 w-full rounded-xl bg-surface-2 p-3 text-sm outline-none" /><div className="mt-2 flex justify-end gap-2"><button onClick={() => { setEditing(false); setDraft(p.body); }} className="rounded-lg border border-line px-3 py-1.5 text-xs">Cancel</button><button onClick={saveEdit} disabled={!draft.trim()} className="rounded-lg bg-accent-grad px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Save changes</button></div></div>
