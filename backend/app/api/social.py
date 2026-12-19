@@ -363,7 +363,7 @@ async def inbox_websocket(websocket: WebSocket, token: str = Query(...)):
             if state != previous:
                 await websocket.send_json(state)
                 previous = state
-            await asyncio.sleep(5)
+            await asyncio.sleep(15)
     except WebSocketDisconnect:
         return
     except Exception:
