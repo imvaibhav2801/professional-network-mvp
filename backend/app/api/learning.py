@@ -79,13 +79,12 @@ def categories(db: Session = Depends(get_db)):
 
 @router.get("/communities")
 def communities(user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
-    stmt = select(Group)
+    rows = db.scalars(select(Group).order_by(Group.name.asc()).limit(300)).all()
+    eligible = set()
     if user:
-        stmt = stmt.where((Group.owner_id == user.id) | Group.id.in_(select(GroupMember.group_id).where(GroupMember.user_id == user.id)))
-    else:
-        stmt = stmt.where(Group.id == -1)
-    rows = db.scalars(stmt.order_by(Group.name.asc()).limit(300)).all()
-    return [{"id": row.id, "name": row.name, "category": row.category} for row in rows]
+        eligible.update(db.scalars(select(GroupMember.group_id).where(GroupMember.user_id == user.id)).all())
+        eligible.update(row.id for row in rows if row.owner_id == user.id)
+    return [{"id": row.id, "name": row.name, "category": row.category, "can_target": row.id in eligible} for row in rows]
 
 @router.get("/courses")
 def discover_courses(q: str | None = Query(default=None, max_length=120), category: str | None = Query(default=None, max_length=100),
