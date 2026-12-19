@@ -1,5 +1,6 @@
 import base64
 import binascii
+import binascii
 import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -13,7 +14,7 @@ from app.core import ratelimit
 from app.core.security import hash_password, verify_password
 from app.db import get_db
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
-                        PostReaction, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
+                        PostReaction, PostMedia, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
                         ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember)
 from app.services.extras import extras_for
 from app.services.visibility import blocked_ids, can_view_profile, connected_ids, display_names, members_only_ids
@@ -558,5 +559,69 @@ def delete_account(payload: dict = Body(...), user: User = Depends(get_current_u
     if not verify_password(str(payload.get("password", "")), user.password_hash):
         raise HTTPException(403, "Your password is incorrect.")
     db.delete(user)  # every table that references a user cascades, so nothing personal is left behind
+    db.commit()
+    return {"status": "deleted"}
+
+# ---------------------------------------------------------------- post media
+
+POST_MEDIA_LIMITS = {"image/jpeg": 8_000_000, "image/png": 8_000_000, "image/webp": 8_000_000, "video/mp4": 20_000_000, "video/webm": 20_000_000, "video/quicktime": 20_000_000}
+
+def _post_media_type(data: bytes) -> str | None:
+    if data.startswith(b"\xff\xd8\xff"): return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"): return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP": return "image/webp"
+    if len(data) > 12 and data[4:8] == b"ftyp":
+        return "video/quicktime" if data[8:12] == b"qt  " else "video/mp4"
+    if data.startswith(b"\x1a\x45\xdf\xa3"): return "video/webm"
+    return None
+
+@router.post("/posts/{post_id}/media", status_code=201)
+def upload_post_media(post_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    post = db.get(Post, post_id)
+    if not post or post.author_id != user.id:
+        raise HTTPException(404, "Post not found")
+    ratelimit.check(f"post-media:{user.id}", 30, 3600)
+    count = db.scalar(select(func.count()).select_from(PostMedia).where(PostMedia.post_id == post_id)) or 0
+    if count >= 4:
+        raise HTTPException(413, "A post can contain up to four photos or videos.")
+    raw = str(payload.get("data_url", ""))
+    if len(raw) > 27_000_000:
+        raise HTTPException(413, "This file is too large. Choose a smaller file.")
+    match = re.fullmatch(r"data:(image/(?:jpeg|png|webp)|video/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)", raw)
+    if not match:
+        raise HTTPException(422, "Choose a JPEG, PNG, WebP, MP4, WebM or MOV file.")
+    try:
+        data = base64.b64decode(match.group(2), validate=True)
+    except binascii.Error:
+        raise HTTPException(422, "The selected file could not be read.")
+    content_type = _post_media_type(data)
+    if not content_type or content_type not in POST_MEDIA_LIMITS or len(data) > POST_MEDIA_LIMITS.get(content_type, 0):
+        raise HTTPException(413, "Unsupported file or size limit exceeded. Photos: 8 MB; videos: 20 MB.")
+    row = PostMedia(post_id=post_id, content_type=content_type, filename=str(payload.get("filename", ""))[:180], alt_text=str(payload.get("alt_text", ""))[:300], data=data)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "kind": "video" if content_type.startswith("video/") else "image", "url": f"/api/v1/posts/{post_id}/media/{row.id}", "content_type": content_type, "alt_text": row.alt_text}
+
+@router.get("/posts/{post_id}/media")
+def list_post_media(post_id: int, db: Session = Depends(get_db)):
+    if not db.get(Post, post_id):
+        raise HTTPException(404, "Post not found")
+    rows = db.scalars(select(PostMedia).where(PostMedia.post_id == post_id).order_by(PostMedia.id.asc())).all()
+    return [{"id": row.id, "kind": "video" if row.content_type.startswith("video/") else "image", "url": f"/api/v1/posts/{post_id}/media/{row.id}", "content_type": row.content_type, "alt_text": row.alt_text} for row in rows]
+
+@router.get("/posts/{post_id}/media/{media_id}")
+def get_post_media(post_id: int, media_id: int, db: Session = Depends(get_db)):
+    row = db.get(PostMedia, media_id)
+    if not row or row.post_id != post_id:
+        raise HTTPException(404, "Media not found")
+    return Response(content=row.data, media_type=row.content_type, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
+
+@router.delete("/posts/{post_id}/media/{media_id}")
+def delete_post_media(post_id: int, media_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    post, row = db.get(Post, post_id), db.get(PostMedia, media_id)
+    if not post or post.author_id != user.id or not row or row.post_id != post_id:
+        raise HTTPException(404, "Media not found")
+    db.delete(row)
     db.commit()
     return {"status": "deleted"}
