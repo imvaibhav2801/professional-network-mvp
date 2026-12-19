@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.core.config import settings
 from app.db import get_db
-from app.models import CourseProvider, LearningCourse, CourseCommunity, CourseClick, Group, GroupMember, Profile, User
+from app.models import CourseProvider, LearningCourse, CourseCommunity, CourseClick, CoursePartnershipLead, Group, GroupMember, Profile, User
 
 router = APIRouter(prefix="/learn", tags=["Crosslore Learn"])
 
@@ -43,6 +43,16 @@ class ProviderInput(BaseModel):
     website: str = Field(default="", max_length=1000)
     contact_email: str = Field(default="", max_length=255)
     location: str = Field(default="", max_length=180)
+
+class PartnershipInput(BaseModel):
+    organisation: str = Field(min_length=2, max_length=180)
+    contact_name: str = Field(min_length=2, max_length=160)
+    work_email: str = Field(min_length=5, max_length=255, pattern=r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    website: str = Field(default="", max_length=1000)
+    organisation_type: str = Field(default="learning_platform", max_length=60)
+    catalogue_size: str = Field(default="", max_length=60)
+    categories: str = Field(default="", max_length=500)
+    partnership_goal: str = Field(min_length=20, max_length=3000)
 
 class CourseInput(BaseModel):
     title: str = Field(min_length=4, max_length=220)
@@ -249,5 +259,48 @@ def review_course(course_id: int, status: str = Query(..., pattern="^(approved|r
     if status == "approved" and (not provider or provider.status != "approved"):
         raise HTTPException(409, "Approve the course provider before approving its listings.")
     row.status = status
+    db.commit()
+    return {"id": row.id, "status": row.status}
+
+
+@router.post("/partnerships", status_code=201)
+def submit_partnership(payload: PartnershipInput, db: Session = Depends(get_db)):
+    website = safe_url(payload.website)
+    row = CoursePartnershipLead(
+        organisation=payload.organisation.strip(), contact_name=payload.contact_name.strip(),
+        work_email=payload.work_email.strip().lower(), website=website,
+        organisation_type=payload.organisation_type[:60], catalogue_size=payload.catalogue_size[:60],
+        categories=payload.categories.strip(), partnership_goal=payload.partnership_goal.strip(), status="new"
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "status": row.status, "message": "Thanks — the Crosslore partnerships team has received your enquiry."}
+
+@router.get("/admin/partnerships")
+def partnership_queue(status: str | None = Query(default=None, pattern="^(new|contacted|in_discussion|signed|closed)$"),
+                      user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not admin_allowed(user):
+        raise HTTPException(403, "Learning marketplace reviewer access is not configured for this account.")
+    stmt = select(CoursePartnershipLead).order_by(CoursePartnershipLead.created_at.desc())
+    if status:
+        stmt = stmt.where(CoursePartnershipLead.status == status)
+    rows = db.scalars(stmt.limit(200)).all()
+    return [{"id": x.id, "organisation": x.organisation, "contact_name": x.contact_name, "work_email": x.work_email,
+             "website": x.website, "organisation_type": x.organisation_type, "catalogue_size": x.catalogue_size,
+             "categories": x.categories, "partnership_goal": x.partnership_goal, "status": x.status,
+             "internal_note": x.internal_note, "created_at": x.created_at} for x in rows]
+
+@router.patch("/admin/partnerships/{lead_id}")
+def update_partnership(lead_id: int, status: str = Query(..., pattern="^(new|contacted|in_discussion|signed|closed)$"),
+                       note: str = Query(default="", max_length=1200),
+                       user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not admin_allowed(user):
+        raise HTTPException(403, "Learning marketplace reviewer access is not configured for this account.")
+    row = db.get(CoursePartnershipLead, lead_id)
+    if not row:
+        raise HTTPException(404, "Partnership enquiry not found.")
+    row.status = status
+    row.internal_note = note.strip()
     db.commit()
     return {"id": row.id, "status": row.status}
