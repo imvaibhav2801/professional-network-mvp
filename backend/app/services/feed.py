@@ -8,7 +8,7 @@ def author_names(db: Session, user_ids: list[int]) -> dict[int, dict]:
     if not ids:
         return {}
     rows = db.scalars(select(Profile).where(Profile.user_id.in_(ids))).all()
-    return {p.user_id: {"id": p.user_id, "name": p.display_name or "Crosslore member", "headline": p.headline or ""} for p in rows}
+    return {p.user_id: {"id": p.user_id, "profile_id": p.id, "name": p.display_name or "Crosslore member", "headline": p.headline or ""} for p in rows}
 
 def serialize_posts(db: Session, rows: list[Post], user: User | None) -> list[dict]:
     """Posts with author, reaction and comment counts, and the viewer's own state."""
