@@ -50,10 +50,10 @@ export default function NetworkPage() {
   const tabs = [["connections", `Connections (${connections.length})`], ["invitations", `Invitations (${incoming.length})`], ["sent", `Sent (${sent.length})`]] as const;
 
   return (
-    <div className="min-h-screen text-ink">
+    <div className="cl-shell min-h-screen text-ink">
       <AppHeader active="/network" />
-      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 lg:grid-cols-[1fr_320px]">
-        <section>
+      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">My network</h1>
           {error && <p role="alert" className="mt-3 rounded-lg border border-line bg-surface-2 p-3 text-sm">{error}</p>}
           {note && <p role="status" className="mt-3 rounded-lg border border-line bg-surface-2 p-3 text-sm">{note}</p>}
@@ -74,7 +74,7 @@ export default function NetworkPage() {
                 <div className="min-w-0 flex-1 text-sm">{name(r.person)}<p className="truncate text-xs text-muted">{sub(r.person)}</p></div>
                 <button onClick={() => act(r, "withdrawn")} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">Withdraw</button></article>))}
             {tab === "connections" && connections.map((r) => (
-              <article key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4"><Avatar id={r.person.profile_id} name={r.person.display_name} size={48} />
+              <article key={r.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4"><Avatar id={r.person.profile_id} name={r.person.display_name} size={48} />
                 <div className="min-w-0 flex-1 text-sm">{name(r.person)}<p className="truncate text-xs text-muted">{sub(r.person)}</p></div>
                 <a href={`/messages?to=${r.person.user_id}`} className="rounded-lg bg-surface-2 px-3 py-2 text-xs font-semibold text-accent-ink">Message</a>
                 <button onClick={() => act(r, "remove")} className="rounded-lg border border-line px-3 py-2 text-xs text-muted">Remove</button></article>))}
@@ -82,7 +82,7 @@ export default function NetworkPage() {
               <p className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">{tab === "connections" ? "No connections yet. Start with the people suggested for you." : tab === "invitations" ? "No pending invitations." : "No sent invitations."}</p>)}
           </div>
         </section>
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <div className="rounded-2xl border border-line bg-surface p-4"><h2 className="text-sm font-semibold">People you may know</h2>
             <div className="mt-3 space-y-4">{sugg.slice(0, 6).map((s) => (
               <div key={s.user_id} className="flex items-start gap-3"><Avatar id={s.profile_id} name={s.display_name} size={40} />

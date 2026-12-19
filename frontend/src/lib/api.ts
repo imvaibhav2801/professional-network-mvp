@@ -33,10 +33,42 @@ export async function api<T = any>(path: string, options: { method?: string; bod
     /* empty body */
   }
   if (!response.ok) {
+    // A saved session that has expired: forget it and return to sign-in, then come back to this page.
+    if (response.status === 401 && auth && getToken() && typeof window !== "undefined") {
+      signOutLocally();
+      window.location.href = signInUrl();
+    }
     const detail = data?.detail;
     throw new Error(typeof detail === "string" ? detail : response.status === 401 ? "Sign in to continue." : "Something went wrong. Please try again.");
   }
   return data as T;
+}
+
+export function signOutLocally() {
+  try {
+    localStorage.removeItem("crosslore_token");
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** The sign-in page, remembering where the person was so they return there afterwards. */
+export function signInUrl(): string {
+  if (typeof window === "undefined") return "/login?mode=login";
+  const here = window.location.pathname + window.location.search;
+  return here === "/" || here.startsWith("/login") ? "/login?mode=login" : `/login?mode=login&next=${encodeURIComponent(here)}`;
+}
+
+/** Only same-site paths are followed after sign-in, never an outside address. */
+export function safeNext(value: string | null): string {
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
+}
+
+/** For pages that only make sense signed in: sends visitors to sign-in and brings them back. */
+export function requireSignIn(): boolean {
+  if (getToken()) return true;
+  if (typeof window !== "undefined") window.location.replace(signInUrl());
+  return false;
 }
 
 export function initials(name: string): string {

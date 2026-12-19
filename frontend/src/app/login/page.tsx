@@ -3,6 +3,7 @@
 import Logo from "@/components/Logo";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { safeNext } from "@/lib/api";
 
 const accountPaths=["Student / Learner","Professional / Employee","Founder / Business owner","Freelancer / Consultant","Creator / Artist","Educator / Researcher","Skilled worker / Service provider","Organisation / Institution","Exploring opportunities","Other"];
 
@@ -17,6 +18,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const nextPath = useRef("/");
   const [googleId, setGoogleId] = useState("");
   const googleBox = useRef<HTMLDivElement>(null);
   const modeRef = useRef(mode);
@@ -27,7 +30,8 @@ export default function LoginPage() {
     if (!meResponse.ok) throw new Error("You are signed in, but we couldn't load your account. Please try again.");
     const profileResponse = await fetch(`${API}/api/v1/profiles/me`, { headers: { Authorization: `Bearer ${token}` } });
     const profile = profileResponse.ok ? await profileResponse.json() : null;
-    router.push(!profile || !profile.industry || !profile.role ? "/onboarding" : "/");
+    try { localStorage.setItem("crosslore_returning", "1"); } catch {}
+    router.push(!profile || !profile.industry || !profile.role ? "/onboarding" : nextPath.current);
   }
 
   async function onGoogle(credential: string) {
@@ -43,7 +47,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.get("mode") === "login") setMode("login");
+    nextPath.current = safeNext(q.get("next"));
+    // Already signed in: there is nothing to do here, so go straight on.
+    if (localStorage.getItem("crosslore_token")) { router.replace(nextPath.current); return; }
+    // People who have signed in on this browser before see "Sign in" first; invite links and new visitors see sign-up.
+    if (q.get("mode") === "login" || (!q.get("ref") && q.get("mode") !== "register" && localStorage.getItem("crosslore_returning"))) setMode("login");
     fetch(`${API}/api/v1/auth/providers`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.google && d.google_client_id) setGoogleId(d.google_client_id); }).catch(() => {});
   }, []);
 
@@ -100,8 +108,8 @@ export default function LoginPage() {
           <form onSubmit={submit} className="mt-5 space-y-4">
             {mode === "register" && <label className="block text-sm font-medium">Full name<input required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="Your name" /></label>}
             {mode === "register" && <label className="block text-sm font-medium">I am joining Crosslore as<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Choose your category</option>{accountPaths.map(x=><option key={x}>{x}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">You can add multiple roles and interests after creating your account.</span></label>}
-            <label className="block text-sm font-medium">Email address<input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
-            <label className="block text-sm font-medium">Password<input required minLength={8} type="password" value={password} onChange={e => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="At least 8 characters" /></label>
+            <label className="block text-sm font-medium">Email address<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
+            <label className="block text-sm font-medium">Password<span className="relative mt-1.5 block"><input required minLength={8} type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="w-full rounded-lg border border-line py-2.5 pl-3 pr-16 outline-none focus:border-blue-400" placeholder={mode === "register" ? "At least 8 characters" : "Your password"} /><button type="button" onClick={() => setShowPassword(v => !v)} aria-pressed={showPassword} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-accent-ink">{showPassword ? "Hide" : "Show"}</button></span></label>
             <button disabled={busy} style={mode === "login" ? { backgroundColor: "#050505", backgroundImage: "none", color: "#ffffff" } : undefined} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
           {mode === "login" && <a href="/forgot-password" className="mt-3 block text-center text-xs font-semibold text-accent-ink underline">Forgot your password?</a>}
