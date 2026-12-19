@@ -94,7 +94,7 @@ export default function LoginPage() {
           <p className="mt-2 text-sm text-muted">Meet people beyond your industry and build meaningful professional relationships.</p>
           <div className="mt-6 grid grid-cols-2 rounded-lg bg-chip p-1 text-sm">
             <button type="button" onClick={() => { setMode("register"); setMessage(""); }} className={`rounded-md py-2 ${mode === "register" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>Create account</button>
-            <button type="button" onClick={() => { setMode("login"); setMessage(""); }} className={`rounded-md py-2 ${mode === "login" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>Sign in</button>
+            <button type="button" onClick={() => { setMode("login"); setMessage(""); }} className={`rounded-md py-2 ${mode === "login" ? "bg-black text-white font-semibold shadow-sm" : "text-muted"}`}>Sign in</button>
           </div>
           {googleId && <div className="mb-5 mt-5"><div ref={googleBox} className="flex min-h-[44px] justify-center" /><div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div></div>}
           <form onSubmit={submit} className="mt-5 space-y-4">
