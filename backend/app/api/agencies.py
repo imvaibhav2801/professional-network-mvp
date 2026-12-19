@@ -5,7 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import AgencyProfile, AgencyEnquiry, CompanyPage, CompanyMember, User, Profile, Notification
+from app.models import AgencyProfile, AgencyEnquiry, AgencyProject, CompanyPage, CompanyMember, User, Profile, Notification
 
 router = APIRouter(prefix="/agencies", tags=["agency marketplace"])
 
@@ -118,7 +118,7 @@ def agency_dashboard(user:User=Depends(get_current_user),db:Session=Depends(get_
         leads=db.scalars(select(AgencyEnquiry).where(AgencyEnquiry.company_id==company.id).order_by(AgencyEnquiry.created_at.desc()).limit(100)).all()
         pending=db.scalars(select(CompanyMember).where(CompanyMember.company_id==company.id,CompanyMember.status=="pending")).all()
         team=db.scalars(select(CompanyMember).where(CompanyMember.company_id==company.id,CompanyMember.status=="approved")).all()
-        output.append({"agency":agency_json(agency,company),"metrics":{"total_enquiries":len(leads),"new_enquiries":sum(1 for x in leads if x.status=="new"),"active_enquiries":sum(1 for x in leads if x.status in {"contacted","proposal","in_progress"}),"won_enquiries":sum(1 for x in leads if x.status=="won"),"team_members":len(team)+1,"pending_team_requests":len(pending)},"enquiries":[{"id":x.id,"requester_id":x.requester_id,"requester_name":((db.scalar(select(Profile).where(Profile.user_id==x.requester_id))).display_name if db.scalar(select(Profile).where(Profile.user_id==x.requester_id)) else "Crosslore member"),"subject":x.subject,"details":x.details,"budget":x.budget,"status":x.status,"created_at":x.created_at} for x in leads],"team":[{"id":x.id,"user_id":x.user_id,"name":((db.scalar(select(Profile).where(Profile.user_id==x.user_id))).display_name if db.scalar(select(Profile).where(Profile.user_id==x.user_id)) else "Crosslore member"),"role":x.role,"status":x.status} for x in pending+team]})
+        output.append({"agency":agency_json(agency,company),"metrics":{"total_enquiries":len(leads),"new_enquiries":sum(1 for x in leads if x.status=="new"),"active_enquiries":sum(1 for x in leads if x.status in {"contacted","proposal","in_progress"}),"won_enquiries":sum(1 for x in leads if x.status=="won"),"team_members":len(team)+1,"pending_team_requests":len(pending)},"enquiries":[{"id":x.id,"requester_id":x.requester_id,"requester_name":((db.scalar(select(Profile).where(Profile.user_id==x.requester_id))).display_name if db.scalar(select(Profile).where(Profile.user_id==x.requester_id)) else "Crosslore member"),"subject":x.subject,"details":x.details,"budget":x.budget,"status":x.status,"created_at":x.created_at} for x in leads],"team":[{"id":x.id,"user_id":x.user_id,"name":((db.scalar(select(Profile).where(Profile.user_id==x.user_id))).display_name if db.scalar(select(Profile).where(Profile.user_id==x.user_id)) else "Crosslore member"),"role":x.role,"status":x.status} for x in pending+team],"projects":[{"id":p.id,"title":p.title,"client_name":p.client_name,"description":p.description,"budget":p.budget,"status":p.status,"due_date":p.due_date} for p in db.scalars(select(AgencyProject).where(AgencyProject.company_id==company.id).order_by(AgencyProject.created_at.desc())).all()]})
     return output
 
 @router.patch("/dashboard/enquiries/{enquiry_id}")
@@ -139,3 +139,27 @@ def review_agency_team_request(request_id:int,status:str=Query(...,pattern="^(ap
     if status=="approved": member.role=role.strip() or "Employee"
     db.commit()
     return {"id":member.id,"status":member.status,"role":member.role}
+
+
+class AgencyProjectInput(BaseModel):
+    title: str = Field(min_length=3,max_length=180)
+    client_name: str = Field(default="",max_length=180)
+    description: str = Field(default="",max_length=5000)
+    budget: str = Field(default="",max_length=100)
+    status: str = Field(default="planned",pattern="^(planned|in_progress|on_hold|completed|cancelled)$")
+    due_date: str = Field(default="",max_length=40)
+
+@router.post("/dashboard/projects",status_code=201)
+def create_agency_project(payload:AgencyProjectInput,company_id:int=Query(...),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    owned_company(company_id,user,db)
+    row=AgencyProject(company_id=company_id,title=payload.title.strip(),client_name=payload.client_name.strip(),description=payload.description.strip(),budget=payload.budget.strip(),status=payload.status,due_date=payload.due_date.strip())
+    db.add(row); db.commit(); db.refresh(row)
+    return {"id":row.id,"title":row.title,"client_name":row.client_name,"description":row.description,"budget":row.budget,"status":row.status,"due_date":row.due_date}
+
+@router.patch("/dashboard/projects/{project_id}")
+def update_agency_project(project_id:int,status:str=Query(...,pattern="^(planned|in_progress|on_hold|completed|cancelled)$"),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    row=db.get(AgencyProject,project_id)
+    if not row: raise HTTPException(404,"Project not found.")
+    owned_company(row.company_id,user,db)
+    row.status=status; db.commit()
+    return {"id":row.id,"status":row.status}
