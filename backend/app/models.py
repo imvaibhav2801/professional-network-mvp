@@ -613,3 +613,19 @@ class AgencyMilestone(Base):
     status: Mapped[str] = mapped_column(String(30), default="proposed")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProfileExtra(Base):
+    """Richer profile details (LinkedIn-style) kept in their own table so existing tables never need altering."""
+    __tablename__ = "profile_extras"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    pronouns: Mapped[str] = mapped_column(String(30), default="")
+    identity_type: Mapped[str] = mapped_column(String(60), default="")
+    experience_stage: Mapped[str] = mapped_column(String(40), default="")
+    secondary_industries: Mapped[str] = mapped_column(Text, default="[]")
+    languages: Mapped[str] = mapped_column(Text, default="[]")
+    certifications: Mapped[str] = mapped_column(Text, default="[]")
+    volunteering: Mapped[str] = mapped_column(Text, default="[]")
+    website: Mapped[str] = mapped_column(String(200), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

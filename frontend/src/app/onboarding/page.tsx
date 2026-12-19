@@ -1,21 +1,81 @@
 "use client";
 
 import Logo from "@/components/Logo";
+import ChipPicker from "@/components/ChipPicker";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { api, getToken } from "@/lib/api";
+import * as C from "@/lib/catalog";
 
-const API = (process.env.NEXT_PUBLIC_API_URL || "https://professional-network-mvp.onrender.com").replace(/\/$/, "");
-const identityTypes = ["Student","Graduate","Employee","Founder","Entrepreneur","Freelancer","Consultant","Business owner","Creator / Artist","Educator","Researcher","Skilled professional","Service provider","Other"];
-const experienceStages = ["Exploring","Entry-level","1–3 years","3–5 years","5–10 years","10+ years","Prefer not to say"];
-const industryOptions = ["Technology","Education","Healthcare","Finance","Marketing","Design","Media & Entertainment","Music & Arts","Retail & E-commerce","Manufacturing","Construction","Agriculture","Hospitality & Tourism","Legal","Sports & Fitness","Public / Non-profit","Other"];
-const goals = ["Meet professionals", "Find a mentor", "Offer mentorship", "Learn a new skill", "Find collaborators", "Share knowledge", "Explore partnerships", "Build a community", "Find clients", "Find gigs or auditions", "Showcase my work", "Find suppliers or customers"];
+const field = "mt-2 w-full rounded-lg border border-line bg-surface px-3 py-3 text-sm";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [identityType,setIdentityType]=useState("");
-  const [experienceStage,setExperienceStage]=useState(""),[name,setName]=useState(""),[headline,setHeadline]=useState(""),[industry,setIndustry]=useState(""),[role,setRole]=useState(""),[location,setLocation]=useState(""),[skills,setSkills]=useState(""),[interests,setInterests]=useState(""),[selectedGoals,setSelectedGoals]=useState<string[]>([]),[about,setAbout]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
-  useEffect(()=>{setIdentityType(localStorage.getItem("crosslore_signup_type")||"");const token=localStorage.getItem("crosslore_token");if(!token){router.replace("/login");return;}fetch(`${API}/api/v1/profiles/me`,{headers:{Authorization:`Bearer ${token}`}}).then(async r=>r.ok?r.json():null).then(p=>{if(!p)return;setName(p.display_name||"");setHeadline(p.headline||"");setIndustry(p.industry||"");setRole(p.role||"");setLocation(p.location||"");setSkills((p.skills||[]).join(", "));setInterests((p.interests||[]).join(", "));setSelectedGoals(p.collaboration_goals||[]);setAbout(p.about||"");}).catch(()=>setMessage("We couldn't load your saved profile. You can still complete it below."));},[router]);
-  function toggleGoal(goal:string){setSelectedGoals(v=>v.includes(goal)?v.filter(x=>x!==goal):[...v,goal]);}
-  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const token=localStorage.getItem("crosslore_token");if(!token){router.replace("/login");return;}setBusy(true);setMessage("");const split=(v:string)=>[...new Set(v.split(",").map(x=>x.trim()).filter(Boolean))];try{const r=await fetch(`${API}/api/v1/profiles/me`,{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({display_name:name,headline,industry:[...split(industry),...(identityType?[identityType]:[]),...(experienceStage?["Experience: "+experienceStage]:[])].join(", "),role:role||identityType,location,skills:split(skills),interests:split(interests),collaboration_goals:selectedGoals,about})});const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Please check your details and try again.");localStorage.removeItem("crosslore_signup_type");router.push("/");}catch(e){setMessage(e instanceof Error?e.message:"Unable to save your profile right now.");}finally{setBusy(false);}}
-  return <main className="min-h-screen bg-transparent px-5 py-10 text-ink"><div className="mx-auto max-w-3xl"><Logo/><div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-sm md:p-9"><p className="text-xs font-bold text-accent-ink">YOUR IDENTITY, YOUR WAY</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Build a profile beyond job titles</h1><p className="mt-2 text-sm leading-6 text-muted">You can be a founder and a musician, a designer and a business owner, or have any combination of interests. Crosslore doesn't require a degree, employer or single industry.</p><form onSubmit={submit} className="mt-8 space-y-6"><div className="grid gap-5 md:grid-cols-2"><label className="text-sm font-medium">Name *<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label><label className="text-sm font-medium">I identify primarily as<select required value={identityType} onChange={e=>setIdentityType(e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-3"><option value="">Choose a category</option>{identityTypes.map(x=><option key={x}>{x}</option>)}</select><input maxLength={100} value={role} onChange={e=>setRole(e.target.value)} placeholder="Add your specific role (e.g. singer, founder, carpenter)" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label></div><label className="block text-sm font-medium">Headline<input maxLength={160} value={headline} onChange={e=>setHeadline(e.target.value)} placeholder="What do you do, make or want to achieve?" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium">Experience stage<select value={experienceStage} onChange={e=>setExperienceStage(e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-3"><option value="">Choose (optional)</option>{experienceStages.map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-medium">Primary industry<select onChange={e=>{if(e.target.value)setIndustry(v=>v?`${v}, ${e.target.value}`:e.target.value);e.target.value="";}} className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-3"><option value="">Add an industry</option>{industryOptions.map(x=><option key={x}>{x}</option>)}</select></label></div><label className="block text-sm font-medium">Industries and identities <span className="font-normal text-muted">(add multiple, comma separated)</span><input maxLength={80} value={industry} onChange={e=>setIndustry(e.target.value)} placeholder="Music, Technology, Entrepreneurship, Fashion…" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/><span className="mt-1 block text-xs text-muted">Examples: Music, Healthcare, Retail, Film, Construction, Finance, Sports, Beauty, Education, Agriculture.</span></label><label className="block text-sm font-medium">Your area or city<input maxLength={120} value={location} onChange={e=>setLocation(e.target.value)} placeholder="Neighbourhood, City, Country (optional)" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label><label className="block text-sm font-medium">Skills, services and expertise <span className="font-normal text-muted">(comma separated)</span><input value={skills} onChange={e=>setSkills(e.target.value)} placeholder="Singing, video editing, accounting, carpentry, Python…" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label><label className="block text-sm font-medium">Interests <span className="font-normal text-muted">(comma separated)</span><input value={interests} onChange={e=>setInterests(e.target.value)} placeholder="Live events, sustainability, AI, food, sports…" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label><fieldset><legend className="text-sm font-medium">What would you like to do on Crosslore?</legend><p className="mt-1 text-xs text-muted">Choose all that apply.</p><div className="mt-3 flex flex-wrap gap-2">{goals.map(g=><button key={g} type="button" onClick={()=>toggleGoal(g)} className={`rounded-full border px-3 py-2 text-xs font-medium ${selectedGoals.includes(g)?"border-blue-700 bg-chip text-accent-ink":"border-line text-soft"}`}>{selectedGoals.includes(g)?"✓ ":""}{g}</button>)}</div></fieldset><label className="block text-sm font-medium">About you<textarea maxLength={2000} rows={4} value={about} onChange={e=>setAbout(e.target.value)} placeholder="Your background, work, talent, services, ambitions or the perspective you bring…" className="mt-2 w-full rounded-lg border border-line px-3 py-3"/></label>{message&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{message}</p>}<div className="flex flex-col-reverse justify-between gap-3 border-t border-line pt-5 sm:flex-row sm:items-center"><span className="text-xs text-muted">Only your name and role are required. Location is optional.</span><button disabled={busy} className="rounded-lg bg-accent-grad px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy?"Saving profile…":"Save profile"}</button></div></form></div></div></main>;
+  const [identityType, setIdentityType] = useState("");
+  const [stage, setStage] = useState("");
+  const [name, setName] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [role, setRole] = useState("");
+  const [location, setLocation] = useState("");
+  const [skills, setSkills] = useState<string[]>([]);
+  const [interests, setInterests] = useState<string[]>([]);
+  const [goals, setGoals] = useState<string[]>([]);
+  const [about, setAbout] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!getToken()) { router.replace("/login"); return; }
+    try { setIdentityType(localStorage.getItem("crosslore_signup_type") || ""); } catch { /* ignore */ }
+    api<any>("/profiles/me").then((p) => {
+      setName(p.display_name || ""); setHeadline(p.headline || ""); setIndustry(p.industry || ""); setRole(p.role || "");
+      setLocation(p.location || ""); setSkills(p.skills || []); setInterests(p.interests || []); setGoals(p.collaboration_goals || []); setAbout(p.about || "");
+    }).catch(() => setMessage("We couldn't load your saved profile. You can still complete it below."));
+    api<any>("/profiles/me/extra").then((e) => { if (e.identity_type) setIdentityType(e.identity_type); if (e.experience_stage) setStage(e.experience_stage); }).catch(() => {});
+  }, [router]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setMessage("");
+    try {
+      await api("/profiles/me", { method: "PUT", body: { display_name: name.trim(), headline, industry, role: role || identityType, location, skills, interests, collaboration_goals: goals, about } });
+      const current = await api<any>("/profiles/me/extra").catch(() => ({}));
+      await api("/profiles/me/extra", { method: "PUT", body: { ...current, identity_type: identityType, experience_stage: stage } });
+      try { localStorage.removeItem("crosslore_signup_type"); } catch { /* ignore */ }
+      router.push("/profile/edit");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Unable to save your profile right now."); }
+    setBusy(false);
+  }
+
+  return (
+    <main className="min-h-screen bg-transparent px-5 py-10 text-ink">
+      <datalist id="roles">{C.ROLE_SUGGESTIONS.map((r) => <option key={r} value={r} />)}</datalist>
+      <datalist id="cities">{C.CITIES.map((r) => <option key={r} value={r} />)}</datalist>
+      <div className="mx-auto max-w-3xl"><Logo />
+        <div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-sm md:p-9">
+          <h1 className="text-3xl font-bold tracking-tight">Set up your profile</h1>
+          <p className="mt-2 text-sm leading-6 text-muted">Pick from the lists or add your own. You can be a founder and a musician, a designer and a business owner. Next you can add experience, education and more.</p>
+          <form onSubmit={submit} className="mt-8 space-y-6">
+            <div className="grid gap-5 md:grid-cols-2">
+              <label className="text-sm font-medium">Name *<input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={field} /></label>
+              <label className="text-sm font-medium">I identify primarily as *<select required value={identityType} onChange={(e) => setIdentityType(e.target.value)} className={field}><option value="">Choose</option>{C.IDENTITY_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
+              <label className="text-sm font-medium">Current role<input maxLength={100} list="roles" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Pick a suggestion or type your own" className={field} /></label>
+              <label className="text-sm font-medium">Experience level<select value={stage} onChange={(e) => setStage(e.target.value)} className={field}><option value="">Choose (optional)</option>{C.EXPERIENCE_STAGES.map((x) => <option key={x}>{x}</option>)}</select></label>
+              <label className="text-sm font-medium">Industry *<select required value={industry} onChange={(e) => setIndustry(e.target.value)} className={field}><option value="">Choose</option>{C.INDUSTRIES.map((x) => <option key={x}>{x}</option>)}{industry && !C.INDUSTRIES.includes(industry) && <option>{industry}</option>}</select></label>
+              <label className="text-sm font-medium">Location<input maxLength={120} list="cities" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, country or Remote" className={field} /></label>
+            </div>
+            <label className="block text-sm font-medium">Headline<input maxLength={160} value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="e.g. Designer helping health startups. Open to collaborations" className={field} /></label>
+            <ChipPicker label="Skills" hint="Add at least five. Search, or open Browse suggestions." value={skills} onChange={setSkills} groups={C.SKILL_GROUPS} />
+            <ChipPicker label="Interests" value={interests} onChange={setInterests} options={C.INTERESTS} />
+            <fieldset><legend className="text-sm font-medium">What would you like to do on Crosslore?</legend><p className="mt-1 text-xs text-muted">Choose all that apply.</p>
+              <div className="mt-3 flex flex-wrap gap-2">{C.GOALS.map((g) => <button key={g} type="button" aria-pressed={goals.includes(g)} onClick={() => setGoals((v) => (v.includes(g) ? v.filter((x) => x !== g) : [...v, g]))} className={`rounded-full border px-3 py-2 text-xs font-medium ${goals.includes(g) ? "border-ink bg-surface-2 font-semibold text-ink" : "border-line text-soft"}`}>{goals.includes(g) ? "✓ " : ""}{g}</button>)}</div></fieldset>
+            <label className="block text-sm font-medium">About you<textarea maxLength={2000} rows={4} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Your background, what you do, and what you're looking for" className={field} /></label>
+            {message && <p role="alert" className="rounded-lg bg-surface-2 p-3 text-sm">{message}</p>}
+            <div className="flex flex-col-reverse justify-between gap-3 border-t border-line pt-5 sm:flex-row sm:items-center"><span className="text-xs text-muted">Only name, identity and industry are required.</span><button disabled={busy} className="rounded-lg bg-accent-grad px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save and continue"}</button></div>
+          </form>
+        </div>
+      </div>
+    </main>
+  );
 }

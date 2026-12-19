@@ -11,6 +11,7 @@ from app.api.ai import router as ai_router
 from app.api.next_features import router as next_features_router
 from app.api.accounts import router as accounts_router
 from app.api.google_auth import router as google_router
+from app.api.profile_extra import router as profile_extra_router
 from app.api.engagement import router as engagement_router
 from app.api.social import router as social_router
 from app.api.professional import router as professional_router
@@ -41,6 +42,7 @@ app.include_router(ai_router, prefix=settings.api_v1_prefix)
 app.include_router(next_features_router, prefix=settings.api_v1_prefix)
 app.include_router(accounts_router, prefix=settings.api_v1_prefix)
 app.include_router(google_router, prefix=settings.api_v1_prefix)
+app.include_router(profile_extra_router, prefix=settings.api_v1_prefix)
 app.include_router(engagement_router, prefix=settings.api_v1_prefix)
 app.include_router(social_router, prefix=settings.api_v1_prefix)
 app.include_router(professional_router, prefix=settings.api_v1_prefix)

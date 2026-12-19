@@ -9,12 +9,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
+from app.api.profile_extra import serialize as serialize_extra
 from app.core import ratelimit
 from app.core.security import hash_password, verify_password
 from app.db import get_db
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
                         PostReaction, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
-                        ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember)
+                        ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember, ProfileExtra)
 from app.services.extras import extras_for
 from app.services.visibility import blocked_ids, can_view_profile, connected_ids, display_names, members_only_ids
 import json
@@ -530,6 +531,7 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
         "account": {"email": user.email, "created_at": user.created_at},
         "profile": {c.name: getattr(profile, c.name) for c in Profile.__table__.columns} if profile else None,
         "showcase": {c.name: getattr(showcase, c.name) for c in ProfileShowcase.__table__.columns} if showcase else None,
+        "profile_details": serialize_extra(db.scalar(select(ProfileExtra).where(ProfileExtra.user_id == user.id))),
         "member_settings": {c.name: getattr(meta, c.name) for c in ProfileMeta.__table__.columns} if meta else None,
         "privacy_settings": _settings_payload(_settings(db, user.id)),
         "posts": [{"id": p.id, "body": p.body, "topic": p.topic, "created_at": p.created_at} for p in db.scalars(select(Post).where(Post.author_id == user.id)).all()],
