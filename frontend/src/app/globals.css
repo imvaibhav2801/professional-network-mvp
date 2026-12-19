@@ -285,3 +285,61 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* Keep nested layout containers clean; borders belong to visible panels and controls. */
+
+
+/* Strong black-outline treatment requested for Crosslore's panels, tabs and controls. */
+:root {
+  --cl-border-strong: #111111;
+  --cl-border-soft: #292929;
+}
+[role="tablist"],
+div:has(> [role="tab"]),
+div:has(> button[aria-selected]) {
+  border: 2px solid #111 !important;
+  background: #fff !important;
+}
+[role="tab"],
+[role="tablist"] > button,
+div:has(> [role="tab"]) > button,
+div:has(> button[aria-selected]) > button {
+  border: 1.5px solid #222 !important;
+}
+[role="tab"][aria-selected="true"],
+[role="tab"][data-state="active"],
+[role="tablist"] > button[aria-selected="true"],
+div:has(> [role="tab"]) > [aria-selected="true"],
+div:has(> button[aria-selected]) > button[aria-selected="true"] {
+  border: 2px solid #000 !important;
+  background: #050505 !important;
+  color: #fff !important;
+}
+.cl-card,
+article,
+section[class*="bg-"],
+aside[class*="bg-"],
+[class~="bg-surface"],
+[class~="bg-white"],
+[class~="bg-surface-2"],
+[class*="rounded-xl"][class*="bg-"],
+[class*="rounded-2xl"][class*="bg-"] {
+  border: 1.5px solid #171717 !important;
+  box-shadow: 0 5px 16px rgba(0,0,0,.075) !important;
+}
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  border: 1.5px solid #222 !important;
+}
+.cl-button-secondary,
+.cl-button-primary,
+.bg-accent-grad,
+button {
+  border-color: #222 !important;
+}
+.cl-button-primary,
+.bg-accent-grad {
+  border: 1.5px solid #000 !important;
+}
+.cl-button-secondary {
+  border: 1.5px solid #222 !important;
+}
