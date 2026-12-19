@@ -263,3 +263,68 @@ async def perspective_lab(payload: PerspectiveLabRequest, user: User = Depends(g
         ],
         "next_move": "Write down the one assumption that would make or break your idea, then speak to three people who can challenge it."
     }
+
+
+class CareerPlanRequest(BaseModel):
+    target: str = Field(min_length=3, max_length=240)
+    time_horizon: str = Field(default="6 months", max_length=40)
+    constraints: str = Field(default="", max_length=1000)
+
+@router.post("/career-plan")
+async def career_plan(payload: CareerPlanRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not profile:
+        raise HTTPException(400, "Complete your profile first.")
+    person = unpack(profile)
+    prompt = (
+        "You are Crosslore Career Navigator. Give grounded, practical career exploration guidance, not guarantees. "
+        "Do not invent qualifications or promise jobs, salary, admission or outcomes. Use profile evidence and clearly "
+        "label assumptions. Return JSON with keys: direction (string), fit_rationale (array of 3 strings), "
+        "skill_gaps (array of objects {skill, why_it_matters, priority}), "
+        "action_plan (array of exactly 5 objects {period, action, evidence_of_progress}), "
+        "portfolio_ideas (array of 3 strings), people_to_connect_with (array of 3 objects {profile_type, reason, question}), "
+        "risks_and_alternatives (array of 2 strings). "
+        "Target: " + payload.target + ". Time horizon: " + payload.time_horizon +
+        ". Constraints: " + payload.constraints + ". Profile: " + json.dumps(person, ensure_ascii=False)
+    )
+    result = await gemini_json(prompt)
+    if isinstance(result, dict) and all(k in result for k in ("direction", "fit_rationale", "skill_gaps", "action_plan", "portfolio_ideas", "people_to_connect_with", "risks_and_alternatives")):
+        return {**result, "mode": "gemini-ai", "disclaimer": "Use this as a planning aid, not a guarantee or a substitute for advice from people working in the field."}
+    skills = person["skills"]
+    return {
+        "mode": "guided-fallback",
+        "direction": "Build evidence for the target through a focused learning-and-project cycle.",
+        "fit_rationale": [
+            "Your current profile provides a starting point, but career fit should be tested through real projects and conversations.",
+            "A clear target makes it easier to prioritise skills instead of collecting unrelated courses.",
+            "A small public portfolio can help others assess your work more concretely."
+        ],
+        "skill_gaps": [
+            {"skill": "Target-role fundamentals", "why_it_matters": "Identify the core capabilities commonly used in the work you want to do.", "priority": "High"},
+            {"skill": "Applied project experience", "why_it_matters": "Demonstrate that you can use those capabilities to solve a real problem.", "priority": "High"},
+            {"skill": "Communication and documentation", "why_it_matters": "Make your decisions, process and outcomes understandable to others.", "priority": "Medium"}
+        ],
+        "action_plan": [
+            {"period": "Week 1", "action": "Review 10 credible role or project descriptions and list recurring requirements.", "evidence_of_progress": "A prioritised list of 5-7 capabilities."},
+            {"period": "Weeks 2-3", "action": "Choose one learning resource for the two highest-priority gaps.", "evidence_of_progress": "Notes and small exercises showing understanding."},
+            {"period": "Weeks 4-6", "action": "Build a small project related to the target field.", "evidence_of_progress": "A working demo, repository or documented case study."},
+            {"period": "Weeks 7-8", "action": "Ask two practitioners for specific feedback and revise the project.", "evidence_of_progress": "Feedback notes and a visible iteration."},
+            {"period": payload.time_horizon, "action": "Publish the project and have focused conversations with relevant professionals.", "evidence_of_progress": "A portfolio entry and informed next-step decision."}
+        ],
+        "portfolio_ideas": [
+            "A practical project that solves a narrowly defined problem in the target field.",
+            "A short case study documenting research, decisions, trade-offs and results.",
+            "A collaborative mini-project that demonstrates how you work with others."
+        ],
+        "people_to_connect_with": [
+            {"profile_type": "An early-career practitioner", "reason": "They can share a realistic view of the first steps.", "question": "Which skills mattered most in your first year?"},
+            {"profile_type": "A hiring manager or project lead", "reason": "They can explain what credible evidence looks like.", "question": "What would make a beginner's portfolio convincing?"},
+            {"profile_type": "A mentor from an adjacent field", "reason": "They can suggest transferable skills and alternative routes.", "question": "Which parts of my current experience could transfer?"}
+        ],
+        "risks_and_alternatives": [
+            "Avoid committing to expensive training before checking whether the target actually requires it.",
+            "Treat the time horizon as adjustable; progress depends on your starting point, available time and access to feedback."
+        ],
+        "profile_skills_considered": skills,
+        "disclaimer": "This is a planning aid, not a guarantee or a substitute for advice from people working in the field."
+    }
