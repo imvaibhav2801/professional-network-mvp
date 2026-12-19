@@ -1,11 +1,11 @@
-/** Crosslore wordmark. The mark is two circles that overlap: different worlds, shared ground. */
+/** Crosslore wordmark shared across the site header and public pages. */
 export default function Logo() {
   return (
     <a href="/" className="cl-logo" aria-label="Crosslore home">
-      <svg width="28" height="22" viewBox="0 0 28 22" fill="none" aria-hidden="true">
-        <circle cx="10" cy="11" r="8.2" stroke="#7c6cff" strokeWidth="2" />
-        <circle cx="18" cy="11" r="8.2" stroke="#3be0f0" strokeWidth="2" />
-        <path d="M14 4.6a8.2 8.2 0 0 1 0 12.8 8.2 8.2 0 0 1 0-12.8z" fill="#ffc470" />
+      <svg width="30" height="26" viewBox="0 0 36 30" fill="none" aria-hidden="true">
+        <circle cx="13" cy="15" r="10.5" stroke="#7567E8" strokeWidth="3" />
+        <circle cx="23" cy="15" r="10.5" stroke="#22C9D8" strokeWidth="3" />
+        <path d="M18 6.8a10.5 10.5 0 0 1 0 16.4 10.5 10.5 0 0 1 0-16.4Z" fill="#F4B860" />
       </svg>
       <span>crosslore</span>
     </a>
