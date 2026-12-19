@@ -1,4 +1,5 @@
 "use client";
+import AppHeader from "@/components/AppHeader";
 import Logo from "@/components/Logo";
 import {useEffect,useState} from "react";
 const API=(process.env.NEXT_PUBLIC_API_URL||"https://professional-network-mvp.onrender.com").replace(/\/$/,"");
@@ -16,7 +17,7 @@ export default function HubPage(){
  async function act(fn:()=>Promise<any>,success:string){setBusy(true);setNotice("");try{await fn();setNotice(success);await load();}catch(e){setNotice(e instanceof Error?e.message:"Something went wrong.");}finally{setBusy(false);}}
  const filteredEvents=events.filter(x=>(x.title+" "+x.description+" "+x.topic+" "+x.location).toLowerCase().includes(query.toLowerCase()));
  const filteredProjects=projects.filter(x=>(x.title+" "+x.description+" "+x.skills_needed.join(" ")).toLowerCase().includes(query.toLowerCase()));
- return <main className="cl-page min-h-screen bg-transparent text-ink"><header className="border-b border-line bg-surface"><div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-4"><Logo/><nav className="flex gap-4 text-xs text-soft"><a href="/">Home</a><a href="/connect">Connect</a><a href="/opportunities">Opportunities</a></nav></div></header>
+ return <main className="cl-page min-h-screen bg-transparent text-ink"><AppHeader/>
  <div className="mx-auto max-w-6xl px-4 py-9"><p className="text-xs font-bold text-muted">CROSSLORE ECOSYSTEM</p><h1 className="mt-2 text-4xl font-semibold tracking-tight">Discover. Collaborate. Build.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-muted">Find professional events, build projects with people across industries and turn a useful introduction into real work.</p>
  <div className="cl-tabs mt-7" role="tablist">{["Events","Projects","Enquiries"].map(x=><button key={x} role="tab" aria-selected={tab===x} onClick={()=>{setTab(x);setNotice("");}} className="cl-tab">{x}</button>)}</div>
  {notice&&<div className="mt-5 rounded-xl border border-line bg-surface-2 p-3 text-sm text-soft">{notice}</div>}

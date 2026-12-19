@@ -1,4 +1,5 @@
 "use client";
+import AppHeader from "@/components/AppHeader";
 import Logo from "@/components/Logo";
 import Constellation from "@/components/Constellation";
 import {Icon} from "@/components/Icon";
@@ -40,11 +41,7 @@ export default function Home(){
   {title:"You",items:[{label:"Saved",icon:"bookmark",href:"/saved"},{label:"Settings",icon:"settings",href:"/settings"}]}
  ];
  return <main className="cl-shell min-h-screen bg-transparent text-ink">
- <header className="cl-topbar sticky top-0 z-40 border-b border-line bg-surface"><div className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-6 px-4 sm:px-7">
- <Logo/>
- <div className="hidden max-w-[480px] flex-1 md:block"><div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3"><Icon name="search" size={16} className="text-muted"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search people, posts, skills and ideas" className="h-10 w-full bg-transparent text-sm outline-none"/></div></div>
- <div className="ml-auto flex items-center gap-2"><a href="/notifications" className="rounded-lg p-2 text-soft hover:bg-surface-2" aria-label="Notifications"><Icon name="bell" size={20}/></a><a href="/profile/me" className="flex items-center gap-2 rounded-full border border-line py-1 pl-1 pr-3 text-xs font-semibold"><Avatar name="You" size="sm"/><span className="hidden sm:block">My profile</span></a><a href="/login" className="rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:brightness-110">Sign in</a></div>
- </div></header>
+ <AppHeader/>
 
  <section className="cl-hero mx-auto max-w-[1386px] px-4 pb-2 pt-8 sm:px-7 sm:pt-12">
   <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)]">

@@ -252,3 +252,9 @@ button:not(:disabled):active,a.rounded-lg:active{transform:scale(.98)}
 button:disabled{cursor:not-allowed}
 html{scrollbar-gutter:stable;scroll-padding-top:84px}
 img{max-width:100%}
+
+/* Top bar: underline the current tab instead of filling it. */
+.cl-topbar nav a[aria-current="page"],
+.cl-topbar nav button[aria-expanded="true"]{background:transparent!important;color:#050505!important;border-color:#050505!important;box-shadow:none!important}
+.cl-topbar nav a:hover,.cl-topbar nav button:hover{background:rgba(0,0,0,.03)}
+.cl-topbar input{background:#f6f6d8}
