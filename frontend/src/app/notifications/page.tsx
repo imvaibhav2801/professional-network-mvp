@@ -8,6 +8,7 @@ type Notice={id:number;kind:string;message:string;is_read:boolean;created_at:str
 type Request={id:number;sender_id:number;receiver_id:number;status:string;message:string;created_at:string;person?:{user_id:number;profile_id:number|null;display_name:string;headline?:string}};
 function when(value:string){const d=new Date(value);if(Number.isNaN(d.getTime()))return "";return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(d);}
 function kindLabel(kind:string){return kind.replace(/[_-]/g," ").replace(/\b\w/g,x=>x.toUpperCase());}
+function getStoredToken(){return typeof window!=="undefined"?localStorage.getItem("crosslore_token"):"";}
 export default function NotificationsPage(){
  const [items,setItems]=useState<Notice[]>([]),[requests,setRequests]=useState<Request[]>([]);
  const [userId,setUserId]=useState<number|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState<number|null>(null);
