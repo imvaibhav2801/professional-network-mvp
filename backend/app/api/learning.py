@@ -108,7 +108,7 @@ def provider_analytics(user: User = Depends(get_current_user), db: Session = Dep
     clicks = db.scalar(select(func.count(CourseClick.id)).where(CourseClick.course_id.in_(ids))) if ids else 0
     return {"courses": len(rows), "pending": sum(x.status == "pending" for x in rows), "approved": sum(x.status == "approved" for x in rows), "external_clicks": clicks or 0}
 
-@router.get("/courses/{course_id}")
+@router.get("/course/{course_id}")
 def course_detail(course_id: int, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     row = db.get(LearningCourse, course_id)
     provider = db.get(CourseProvider, row.provider_id) if row else None
