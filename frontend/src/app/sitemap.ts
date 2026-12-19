@@ -1,5 +1,23 @@
 import type { MetadataRoute } from "next";
+
+const baseUrl = "https://crosslore-git-main-heeben.vercel.app";
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://crosslore.vercel.app";
-  return ["", "/about", "/discover", "/opportunities", "/guidelines", "/privacy", "/help", "/login"].map((p) => ({ url: base + p }));
+  const publicRoutes = [
+    "",
+    "/about",
+    "/connect",
+    "/discover",
+    "/opportunities",
+    "/institutions",
+    "/ecosystem",
+    "/career",
+    "/resume",
+  ];
+
+  return publicRoutes.map((route) => ({
+    url: `${baseUrl}${route}`,
+    changeFrequency: route === "" ? "daily" : "weekly",
+    priority: route === "" ? 1 : route === "/about" ? 0.9 : 0.7,
+  }));
 }

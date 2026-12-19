@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+import asyncio
 import json
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
@@ -8,6 +9,10 @@ from app.services.feed import serialize_posts
 from app.db import get_db
 from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Profile, Project, ProjectJoinRequest, Report, SavedOpportunity, User
 from app.services.reputation import award_points
+from app.db import SessionLocal
+from app.core.config import settings
+from app.core.security import jwt
+from redis.asyncio import Redis
 
 router = APIRouter(tags=["community"])
 
@@ -245,8 +250,8 @@ def create_meeting(payload: dict = Body(...), user: User = Depends(get_current_u
         raise HTTPException(422, "Meeting title is required (maximum 160 characters).")
     if not starts_at:
         raise HTTPException(422, "Choose a meeting date and time.")
-    if not room_url.startswith("https://meet.jit.si/"):
-        raise HTTPException(422, "Use a valid Crosslore meeting room link.")
+    if not room_url.startswith(f"https://{settings.jitsi_domain}/"):
+        raise HTTPException(422, "Use the configured Crosslore meeting room host.")
     if not isinstance(invitees, list) or len(invitees) > 50:
         raise HTTPException(422, "Invite up to 50 members.")
     meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url[:500])
@@ -314,3 +319,225 @@ def create_opportunity(payload: dict = Body(...), user: User = Depends(get_curre
     )
     db.add(item); db.commit(); db.refresh(item)
     return {"id": item.id, "title": item.title, "category": item.category, "opportunity_type": item.opportunity_type, "organizer": item.organizer, "description": item.description, "eligibility": item.eligibility, "location": item.location, "deadline": item.deadline, "apply_url": item.apply_url, "is_verified": item.is_verified, "created_at": item.created_at}
+
+@router.get("/groups/{group_id}/members")
+def list_group_members(group_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found.")
+    membership = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not membership:
+        raise HTTPException(403, "Join this community to view its members.")
+    rows = db.scalars(select(GroupMember).where(GroupMember.group_id == group_id).order_by(GroupMember.created_at.asc())).all()
+    result = []
+    for row in rows:
+        member_user = db.get(User, row.user_id)
+        profile = member_user.profile if member_user else None
+        result.append({"user_id": row.user_id, "display_name": profile.display_name if profile else (member_user.email if member_user else "Member"), "headline": profile.headline if profile else "", "role": row.role, "is_me": row.user_id == user.id})
+    return result
+
+
+@router.post("/groups/{group_id}/members", status_code=201)
+def add_group_members(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Community not found.")
+    actor = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not actor or actor.role not in {"owner", "admin"}:
+        raise HTTPException(403, "Only community owners and admins can add members.")
+    raw_ids = payload.get("user_ids", [])
+    if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 50:
+        raise HTTPException(422, "Select between 1 and 50 people to add.")
+    added = []
+    for raw_id in set(raw_ids):
+        try:
+            target_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if target_id == user.id or not db.get(User, target_id):
+            continue
+        exists = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == target_id))
+        if exists:
+            continue
+        db.add(GroupMember(group_id=group_id, user_id=target_id))
+        notify(db, target_id, "group", f"You were added to the community: {group.name[:220]}")
+        added.append(target_id)
+    db.commit()
+    return {"status": "added", "added_user_ids": added, "members": db.query(GroupMember).filter(GroupMember.group_id == group_id).count()}
+
+
+# In-process WebSocket fan-out for live community chat. Messages are persisted before broadcast.
+class CommunitySocketHub:
+    def __init__(self):
+        self.rooms: dict[int, set[WebSocket]] = {}
+
+    async def connect(self, group_id: int, socket: WebSocket):
+        await socket.accept()
+        self.rooms.setdefault(group_id, set()).add(socket)
+
+    def disconnect(self, group_id: int, socket: WebSocket):
+        self.rooms.get(group_id, set()).discard(socket)
+        if not self.rooms.get(group_id):
+            self.rooms.pop(group_id, None)
+
+    async def broadcast(self, group_id: int, payload: dict):
+        # Redis Pub/Sub fans events out across Render instances when REDIS_URL is configured.
+        if settings.redis_url:
+            client = Redis.from_url(settings.redis_url, decode_responses=True)
+            try:
+                await client.publish(f"crosslore:group:{group_id}", json.dumps(payload, default=str))
+            finally:
+                await client.aclose()
+            return
+        stale = []
+        for socket in list(self.rooms.get(group_id, set())):
+            try:
+                await socket.send_json(payload)
+            except Exception:
+                stale.append(socket)
+        for socket in stale:
+            self.disconnect(group_id, socket)
+
+community_hub = CommunitySocketHub()
+
+
+@router.websocket("/groups/{group_id}/ws")
+async def group_chat_socket(websocket: WebSocket, group_id: int, token: str = Query(...)):
+    db = SessionLocal()
+    socket_user = None
+    redis_client = None
+    pubsub = None
+    listener_task = None
+    try:
+        try:
+            claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+            socket_user_id = int(claims.get("sub", ""))
+            socket_user = db.get(User, socket_user_id)
+        except Exception:
+            socket_user = None
+        membership = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == socket_user.id)) if socket_user else None
+        if not socket_user or not socket_user.is_active or not membership or not db.get(Group, group_id):
+            await websocket.close(code=4403)
+            return
+        await community_hub.connect(group_id, websocket)
+        if settings.redis_url:
+            redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+            pubsub = redis_client.pubsub()
+            await pubsub.subscribe(f"crosslore:group:{group_id}")
+            async def relay_redis_events():
+                async for event in pubsub.listen():
+                    if event.get("type") == "message":
+                        await websocket.send_text(event["data"])
+            listener_task = asyncio.create_task(relay_redis_events())
+        profile = socket_user.profile
+        sender_name = profile.display_name if profile else socket_user.email
+        while True:
+            data = await websocket.receive_json()
+            body = str(data.get("body", "")).strip() if isinstance(data, dict) else ""
+            if not body or len(body) > 4000:
+                await websocket.send_json({"type": "error", "message": "Message must contain 1–4000 characters."})
+                continue
+            # Refresh membership each message so removed members lose access immediately.
+            current_member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == socket_user.id))
+            if not current_member:
+                await websocket.close(code=4403)
+                break
+            from app.models import GroupMessage
+            message = GroupMessage(group_id=group_id, sender_id=socket_user.id, body=body)
+            db.add(message)
+            db.commit()
+            db.refresh(message)
+            result = {"type": "message", "id": message.id, "sender_id": socket_user.id, "sender_name": sender_name, "body": body, "created_at": message.created_at.isoformat()}
+            await community_hub.broadcast(group_id, result)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+    finally:
+        if listener_task:
+            listener_task.cancel()
+            try:
+                await listener_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+        if pubsub:
+            await pubsub.aclose()
+        if redis_client:
+            await redis_client.aclose()
+        community_hub.disconnect(group_id, websocket)
+        db.close()
+
+
+@router.patch("/groups/{group_id}/members/{member_id}/role")
+def update_group_member_role(group_id: int, member_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Community not found.")
+    actor = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    target = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == member_id))
+    if not actor or actor.role != "owner":
+        raise HTTPException(403, "Only the community owner can change member roles.")
+    if not target:
+        raise HTTPException(404, "Community member not found.")
+    if member_id == group.owner_id:
+        raise HTTPException(400, "The community owner role cannot be changed here.")
+    role = str(payload.get("role", "")).lower()
+    if role not in {"admin", "moderator", "member"}:
+        raise HTTPException(422, "Choose admin, moderator or member.")
+    target.role = role
+    db.commit()
+    return {"user_id": member_id, "role": target.role}
+
+
+@router.delete("/groups/{group_id}/members/{member_id}")
+def remove_group_member(group_id: int, member_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Community not found.")
+    actor = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    target = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == member_id))
+    if not actor or not target:
+        raise HTTPException(404, "Community member not found.")
+    if member_id == group.owner_id:
+        raise HTTPException(400, "The community owner cannot be removed.")
+    if actor.role == "owner" or (actor.role == "admin" and target.role in {"moderator", "member"}) or (actor.role == "moderator" and target.role == "member") or member_id == user.id:
+        db.delete(target)
+        db.commit()
+        return {"status": "removed"}
+    raise HTTPException(403, "You do not have permission to remove this member.")
+
+
+@router.post("/groups/{group_id}/meetings", status_code=201)
+async def create_group_meeting(group_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import Meeting, MeetingInvite, GroupMessage
+    group = db.get(Group, group_id)
+    member = db.scalar(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user.id))
+    if not group or not member:
+        raise HTTPException(404, "Community not found or you are not a member.")
+    if member.role not in {"owner", "admin", "moderator"}:
+        raise HTTPException(403, "Only community admins and moderators can schedule group meetings.")
+    title = str(payload.get("title", "")).strip()
+    starts_at = str(payload.get("starts_at", "")).strip()
+    if not title or len(title) > 160 or not starts_at:
+        raise HTTPException(422, "Meeting title and date/time are required.")
+    room_url = f"https://{settings.jitsi_domain}/Crosslore-" + __import__("secrets").token_urlsafe(9)
+    meeting = Meeting(host_id=user.id, title=title, description=str(payload.get("description", ""))[:2000], starts_at=starts_at[:40], room_url=room_url)
+    db.add(meeting)
+    db.flush()
+    member_rows = db.scalars(select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id != user.id)).all()
+    for row in member_rows:
+        db.add(MeetingInvite(meeting_id=meeting.id, invitee_id=row.user_id))
+        notify(db, row.user_id, "meeting", f"Community meeting invitation: {title[:180]} ({group.name[:100]})")
+    message = GroupMessage(group_id=group_id, sender_id=user.id, body=f"📅 MEETING_INVITE:{meeting.id}:{title}:{starts_at}")
+    db.add(message)
+    db.commit()
+    db.refresh(meeting)
+    db.refresh(message)
+    profile = user.profile
+    await community_hub.broadcast(group_id, {"type": "message", "id": message.id, "sender_id": user.id, "sender_name": profile.display_name if profile else user.email, "body": message.body, "created_at": message.created_at.isoformat()})
+    return {"id": meeting.id, "title": meeting.title, "starts_at": meeting.starts_at, "room_url": meeting.room_url, "invited_members": len(member_rows)}

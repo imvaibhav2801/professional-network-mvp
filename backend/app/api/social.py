@@ -427,7 +427,7 @@ def mark_applied(opportunity_id: int, user: User = Depends(get_current_user), db
 
 @router.get("/opportunities/mine")
 def my_opportunities(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(SavedOpportunity).where(SavedOpportunity.user_id == user.id).order_by(SavedOpportunity.created_at.desc())).all()
+    rows = db.scalars(select(SavedOpportunity).where(SavedOpportunity.user_id == user.id).order_by(SavedOpportunity.id.desc())).all()
     items = {o.id: o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_([r.opportunity_id for r in rows]))).all()} if rows else {}
     return [_opp_item(items[r.opportunity_id], r) for r in rows if r.opportunity_id in items]
 

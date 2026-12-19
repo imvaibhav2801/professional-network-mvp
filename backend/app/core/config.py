@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = "Crosslore <no-reply@crosslore.app>"
+    redis_url: str = ""
+    jitsi_domain: str = "meet.jit.si"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

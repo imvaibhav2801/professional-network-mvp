@@ -162,6 +162,7 @@ def nearby_profiles(
 def connect_search(
     q: str = Query(..., min_length=3, max_length=300),
     location: str | None = Query(default=None, max_length=120),
+    availability: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=30, ge=1, le=60),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -210,6 +211,14 @@ def connect_search(
             "about": (profile.about or "").lower(),
             "name": (profile.display_name or "").lower(),
         }
+        showcase = db.scalar(select(ProfileShowcase).where(ProfileShowcase.user_id == profile.user_id))
+        services = json.loads(showcase.services or "[]") if showcase else []
+        portfolio = json.loads(showcase.portfolio or "[]") if showcase else []
+        available = (showcase.availability or "") if showcase else ""
+        service_text = " ".join(str(v) for item in services for v in (item.values() if isinstance(item, dict) else [item])).lower()
+        portfolio_text = " ".join(str(v) for item in portfolio for v in (item.values() if isinstance(item, dict) else [item])).lower()
+        fields["services"] = service_text
+        fields["portfolio"] = portfolio_text
         corpus = " ".join(fields.values())
         matched = []
         score = 0
@@ -224,16 +233,18 @@ def connect_search(
             if weight:
                 score += weight
                 matched.append(term)
+        if availability and availability.lower() not in available.lower():
+            continue
         if loc:
             if loc not in (profile.location or "").lower():
                 continue
             score += 5
         if score:
-            ranked.append((score, profile, matched[:8]))
+            ranked.append((score, profile, matched[:8], services, portfolio, available))
     ranked.sort(key=lambda x: (x[0], x[1].updated_at or x[1].created_at), reverse=True)
     max_score = ranked[0][0] if ranked else 1
     results = []
-    for raw_score, p, matched in ranked[:limit]:
+    for raw_score, p, matched, services, portfolio, available in ranked[:limit]:
         percent = min(99, max(40, round(raw_score / max_score * 100)))
         reason = "Relevant experience or skills: " + ", ".join(matched[:4]) if matched else "Profile relevance"
         results.append({
@@ -241,6 +252,7 @@ def connect_search(
             "headline": p.headline, "industry": p.industry, "role": p.role,
             "location": p.location, "skills": json.loads(p.skills or "[]"),
             "interests": json.loads(p.interests or "[]"), "about": p.about,
+            "services": services, "portfolio": portfolio, "availability": available,
             "match_score": percent, "match_reason": reason, "matched_terms": matched,
         })
     extras = extras_for(db, [r["user_id"] for r in results])
