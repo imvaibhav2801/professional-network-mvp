@@ -4,12 +4,15 @@ import Logo from "@/components/Logo";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
+const accountPaths=["Student / Learner","Professional / Employee","Founder / Business owner","Freelancer / Consultant","Creator / Artist","Educator / Researcher","Skilled worker / Service provider","Organisation / Institution","Exploring opportunities","Other"];
+
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://professional-network-mvp.onrender.com").replace(/\/$/, "");
 
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"register" | "login">("register");
   const [name, setName] = useState("");
+  const [accountPath,setAccountPath]=useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -28,6 +31,7 @@ export default function LoginPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
       localStorage.setItem("crosslore_token", data.access_token);
+      if(mode==="register" && accountPath) localStorage.setItem("crosslore_signup_type",accountPath);
       const meResponse = await fetch(`${API}/api/v1/auth/me`, {
         headers: { Authorization: `Bearer ${data.access_token}` },
       });
@@ -62,7 +66,7 @@ export default function LoginPage() {
           </div>
           <form onSubmit={submit} className="mt-5 space-y-4">
             {mode === "register" && <label className="block text-sm font-medium">Full name<input required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="Your name" /></label>}
-            <label className="block text-sm font-medium">Email address<input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
+            <label className="block text-sm font-medium">I am joining Crosslore as<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Choose your category</option>{accountPaths.map(x=><option key={x}>{x}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">You can add multiple roles and interests after creating your account.</span></label>}{mode === "register" && <label className="block text-sm font-medium">Email address<input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
             <label className="block text-sm font-medium">Password<input required minLength={8} type="password" value={password} onChange={e => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="At least 8 characters" /></label>
             <button disabled={busy} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
