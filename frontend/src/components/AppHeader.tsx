@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Logo from "@/components/Logo";
 import { Icon } from "@/components/Icon";
 import { api, getToken } from "@/lib/api";
@@ -21,11 +21,30 @@ export default function AppHeader({ active }: { active?: string }) {
   const [q, setQ] = useState("");
   const [signedIn, setSignedIn] = useState(false);
 
-  useEffect(() => {
-    if (!getToken()) return;
+  const refreshUnread = useCallback(() => {
+    if (!getToken()) {
+      setSignedIn(false);
+      setUnread(null);
+      return;
+    }
     setSignedIn(true);
     api<Unread>("/inbox/unread").then(setUnread).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    refreshUnread();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") refreshUnread();
+    }, 30000);
+    const onFocus = () => refreshUnread();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("crosslore:refresh-inbox", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("crosslore:refresh-inbox", onFocus);
+    };
+  }, [refreshUnread]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
