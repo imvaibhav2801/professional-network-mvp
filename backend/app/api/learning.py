@@ -1,0 +1,228 @@
+import json
+from urllib.parse import urlparse
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from app.api.deps import get_current_user, get_optional_user
+from app.core.config import settings
+from app.db import get_db
+from app.models import CourseProvider, LearningCourse, CourseCommunity, Group, GroupMember, Profile, User
+
+router = APIRouter(prefix="/learn", tags=["Crosslore Learn"])
+
+def safe_url(value: str, required: bool = False) -> str:
+    value = (value or "").strip()
+    if not value and not required:
+        return ""
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(422, "Please provide a valid http or https URL.")
+    return value[:1200]
+
+def admin_allowed(user: User) -> bool:
+    allowed = {x.strip().lower() for x in settings.learning_admin_emails.split(",") if x.strip()}
+    return bool(user.email and user.email.lower() in allowed)
+
+def provider_json(row):
+    return {"id": row.id, "name": row.name, "provider_type": row.provider_type, "description": row.description,
+            "website": row.website, "location": row.location, "status": row.status, "reviewer_note": row.reviewer_note}
+
+def course_json(row, provider, db, viewer_id=None):
+    links = db.scalars(select(CourseCommunity.group_id).where(CourseCommunity.course_id == row.id)).all()
+    return {"id": row.id, "provider_id": provider.id, "provider_name": provider.name, "provider_type": provider.provider_type,
+            "title": row.title, "summary": row.summary, "category": row.category, "level": row.level, "format": row.format,
+            "price": row.price, "currency": row.currency, "duration": row.duration, "language": row.language,
+            "certificate": row.certificate, "purchase_url": row.purchase_url, "image_url": row.image_url,
+            "tags": json.loads(row.tags or "[]"), "community_ids": links, "status": row.status, "created_at": row.created_at}
+
+class ProviderInput(BaseModel):
+    provider_type: str = Field(pattern="^(independent_instructor|academy|institution|learning_platform|creator)$")
+    name: str = Field(min_length=2, max_length=180)
+    description: str = Field(min_length=30, max_length=4000)
+    website: str = Field(default="", max_length=1000)
+    contact_email: str = Field(default="", max_length=255)
+    location: str = Field(default="", max_length=180)
+
+class CourseInput(BaseModel):
+    title: str = Field(min_length=4, max_length=220)
+    summary: str = Field(min_length=30, max_length=5000)
+    category: str = Field(min_length=2, max_length=100)
+    level: str = Field(default="All levels", max_length=40)
+    format: str = Field(default="online", pattern="^(online|in_person|hybrid)$")
+    price: str = Field(default="Free", max_length=60)
+    currency: str = Field(default="INR", max_length=8)
+    duration: str = Field(default="", max_length=80)
+    language: str = Field(default="English", max_length=60)
+    certificate: bool = False
+    purchase_url: str = Field(min_length=8, max_length=1200)
+    image_url: str = Field(default="", max_length=1200)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    community_ids: list[int] = Field(default_factory=list, max_length=20)
+
+@router.get("/categories")
+def categories(db: Session = Depends(get_db)):
+    rows = db.execute(select(LearningCourse.category, func.count(LearningCourse.id)).join(
+        CourseProvider, CourseProvider.id == LearningCourse.provider_id
+    ).where(LearningCourse.status == "approved", CourseProvider.status == "approved").group_by(LearningCourse.category)).all()
+    return [{"name": name, "count": count} for name, count in rows]
+
+@router.get("/communities")
+def communities(db: Session = Depends(get_db)):
+    rows = db.scalars(select(Group).order_by(Group.name.asc()).limit(300)).all()
+    return [{"id": row.id, "name": row.name, "category": row.category} for row in rows]
+
+@router.get("/courses")
+def discover_courses(q: str | None = Query(default=None, max_length=120), category: str | None = Query(default=None, max_length=100),
+                     community_id: int | None = None, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    stmt = select(LearningCourse, CourseProvider).join(CourseProvider, LearningCourse.provider_id == CourseProvider.id).where(
+        LearningCourse.status == "approved", CourseProvider.status == "approved")
+    if category:
+        stmt = stmt.where(LearningCourse.category == category)
+    if community_id:
+        stmt = stmt.join(CourseCommunity, CourseCommunity.course_id == LearningCourse.id).where(CourseCommunity.group_id == community_id)
+    rows = db.execute(stmt.order_by(LearningCourse.created_at.desc()).limit(150)).all()
+    result = [course_json(course, provider, db, user.id if user else None) for course, provider in rows]
+    if q:
+        term = q.strip().lower()
+        result = [x for x in result if term in " ".join([x["title"], x["summary"], x["category"], x["provider_name"], *x["tags"]]).lower()]
+    return result
+
+@router.get("/courses/{course_id}")
+def course_detail(course_id: int, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    row = db.get(LearningCourse, course_id)
+    provider = db.get(CourseProvider, row.provider_id) if row else None
+    if not row or not provider or row.status != "approved" or provider.status != "approved":
+        raise HTTPException(404, "Course not found.")
+    return course_json(row, provider, db, user.id if user else None)
+
+@router.post("/providers", status_code=201)
+def apply_as_provider(payload: ProviderInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    existing = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    values = {"provider_type": payload.provider_type, "name": payload.name.strip(), "description": payload.description.strip(),
+              "website": safe_url(payload.website), "contact_email": payload.contact_email.strip() or user.email,
+              "location": payload.location.strip()}
+    if existing:
+        for key, value in values.items():
+            setattr(existing, key, value)
+        if existing.status == "rejected":
+            existing.status = "pending"
+        row = existing
+    else:
+        row = CourseProvider(owner_id=user.id, **values)
+        db.add(row)
+    db.commit()
+    db.refresh(row)
+    return provider_json(row)
+
+@router.get("/providers/mine")
+def my_provider(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    if not row:
+        return None
+    return provider_json(row)
+
+@router.get("/providers/{provider_id}")
+def provider_detail(provider_id: int, db: Session = Depends(get_db)):
+    row = db.get(CourseProvider, provider_id)
+    if not row or row.status != "approved":
+        raise HTTPException(404, "Course provider not found.")
+    return provider_json(row)
+
+@router.post("/courses", status_code=201)
+def create_course(payload: CourseInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    provider = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    if not provider:
+        raise HTTPException(403, "Apply as a course provider before listing a course.")
+    group_ids = list(dict.fromkeys(payload.community_ids))
+    if group_ids:
+        owned = set(db.scalars(select(Group.id).join(GroupMember, GroupMember.group_id == Group.id).where(
+            GroupMember.user_id == user.id, Group.id.in_(group_ids)).union(
+            select(Group.id).where(Group.owner_id == user.id)
+        )).all())
+        if not set(group_ids).issubset(owned):
+            raise HTTPException(403, "You can only target communities you belong to.")
+    row = LearningCourse(provider_id=provider.id, title=payload.title.strip(), summary=payload.summary.strip(),
+        category=payload.category.strip(), level=payload.level, format=payload.format, price=payload.price.strip(),
+        currency=payload.currency.upper(), duration=payload.duration.strip(), language=payload.language.strip(),
+        certificate=payload.certificate, purchase_url=safe_url(payload.purchase_url, True), image_url=safe_url(payload.image_url),
+        tags=json.dumps([x.strip()[:60] for x in payload.tags if x.strip()][:20]), status="pending")
+    db.add(row)
+    db.flush()
+    for group_id in group_ids:
+        db.add(CourseCommunity(course_id=row.id, group_id=group_id))
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "status": row.status, "message": "Course submitted for review. It will appear in Learn after approval."}
+
+@router.get("/courses/mine")
+def my_courses(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    provider = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    if not provider:
+        return {"provider": None, "courses": []}
+    rows = db.scalars(select(LearningCourse).where(LearningCourse.provider_id == provider.id).order_by(LearningCourse.created_at.desc())).all()
+    return {"provider": provider_json(provider), "courses": [course_json(row, provider, db, user.id) for row in rows]}
+
+@router.patch("/courses/{course_id}")
+def update_course(course_id: int, payload: CourseInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    provider = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    row = db.get(LearningCourse, course_id)
+    if not provider or not row or row.provider_id != provider.id:
+        raise HTTPException(404, "Course not found.")
+    group_ids = list(dict.fromkeys(payload.community_ids))
+    if group_ids:
+        owned = set(db.scalars(select(Group.id).join(GroupMember, GroupMember.group_id == Group.id).where(
+            GroupMember.user_id == user.id, Group.id.in_(group_ids)).union(
+            select(Group.id).where(Group.owner_id == user.id)
+        )).all())
+        if not set(group_ids).issubset(owned):
+            raise HTTPException(403, "You can only target communities you belong to.")
+    for key, value in {"title":payload.title.strip(),"summary":payload.summary.strip(),"category":payload.category.strip(),
+        "level":payload.level,"format":payload.format,"price":payload.price.strip(),"currency":payload.currency.upper(),
+        "duration":payload.duration.strip(),"language":payload.language.strip(),"certificate":payload.certificate,
+        "purchase_url":safe_url(payload.purchase_url, True),"image_url":safe_url(payload.image_url),
+        "tags":json.dumps([x.strip()[:60] for x in payload.tags if x.strip()][:20])}.items():
+        setattr(row, key, value)
+    db.query(CourseCommunity).filter(CourseCommunity.course_id == row.id).delete()
+    for group_id in group_ids:
+        db.add(CourseCommunity(course_id=row.id, group_id=group_id))
+    row.status = "pending"
+    db.commit()
+    return {"id": row.id, "status": row.status, "message": "Changes submitted for review."}
+
+@router.get("/admin/queue")
+def review_queue(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not admin_allowed(user):
+        raise HTTPException(403, "Learning marketplace reviewer access is not configured for this account.")
+    providers = db.scalars(select(CourseProvider).where(CourseProvider.status == "pending").order_by(CourseProvider.created_at.asc())).all()
+    courses = db.execute(select(LearningCourse, CourseProvider).join(CourseProvider).where(LearningCourse.status == "pending").order_by(LearningCourse.created_at.asc())).all()
+    return {"providers": [provider_json(x) for x in providers],
+            "courses": [course_json(c, p, db) for c, p in courses]}
+
+@router.patch("/admin/providers/{provider_id}")
+def review_provider(provider_id: int, status: str = Query(..., pattern="^(approved|rejected)$"),
+                    note: str = Query(default="", max_length=1000), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not admin_allowed(user):
+        raise HTTPException(403, "Learning marketplace reviewer access is not configured for this account.")
+    row = db.get(CourseProvider, provider_id)
+    if not row:
+        raise HTTPException(404, "Provider application not found.")
+    row.status = status
+    row.reviewer_note = note.strip()
+    db.commit()
+    return {"id": row.id, "status": row.status, "reviewer_note": row.reviewer_note}
+
+@router.patch("/admin/courses/{course_id}")
+def review_course(course_id: int, status: str = Query(..., pattern="^(approved|rejected)$"),
+                  user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not admin_allowed(user):
+        raise HTTPException(403, "Learning marketplace reviewer access is not configured for this account.")
+    row = db.get(LearningCourse, course_id)
+    if not row:
+        raise HTTPException(404, "Course submission not found.")
+    provider = db.get(CourseProvider, row.provider_id)
+    if status == "approved" and (not provider or provider.status != "approved"):
+        raise HTTPException(409, "Approve the course provider before approving its listings.")
+    row.status = status
+    db.commit()
+    return {"id": row.id, "status": row.status}
