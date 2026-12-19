@@ -32,19 +32,19 @@ export default function NotificationsPage(){
  const incoming=requests.filter(r=>r.receiver_id===userId&&r.status==="pending");
  const visible=useMemo(()=>filter==="unread"?items.filter(n=>!n.is_read):items,[items,filter]);
  async function mark(id:number){
-  const t=token();if(!t)return;
+  const t=getStoredToken();if(!t)return;
   const previous=items;setItems(v=>v.map(n=>n.id===id?{...n,is_read:true}:n));
   try{const r=await fetch(`${API}/api/v1/notifications/${id}/read`,{method:"PATCH",headers:{Authorization:`Bearer ${t}`}});if(!r.ok)throw new Error("Could not mark this notification as read.");window.dispatchEvent(new Event("crosslore:refresh-inbox"));}
   catch(e){setItems(previous);setError(e instanceof Error?e.message:"Could not update notification.");}
  }
  async function markAll(){
-  const t=token();if(!t)return;setMarkingAll(true);const previous=items;setItems(v=>v.map(n=>({...n,is_read:true})));
+  const t=getStoredToken();if(!t)return;setMarkingAll(true);const previous=items;setItems(v=>v.map(n=>({...n,is_read:true})));
   try{const r=await fetch(`${API}/api/v1/notifications/read-all`,{method:"POST",headers:{Authorization:`Bearer ${t}`}});if(!r.ok)throw new Error("Could not mark notifications as read.");window.dispatchEvent(new Event("crosslore:refresh-inbox"));}
   catch(e){setItems(previous);setError(e instanceof Error?e.message:"Could not update notifications.");}
   finally{setMarkingAll(false);}
  }
  async function decide(id:number,status:"accepted"|"declined"){
-  const t=token();if(!t)return;setBusy(id);setError("");
+  const t=getStoredToken();if(!t)return;setBusy(id);setError("");
   try{const r=await fetch(`${API}/api/v1/connections/${id}`,{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:`Bearer ${t}`},body:JSON.stringify({status})});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Could not update request.");setRequests(v=>v.map(x=>x.id===id?{...x,...d}:x));window.dispatchEvent(new Event("crosslore:refresh-inbox"));}
   catch(e){setError(e instanceof Error?e.message:"Could not update request.");}
   finally{setBusy(null);}
