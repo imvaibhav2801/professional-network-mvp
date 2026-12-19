@@ -701,3 +701,19 @@ class CourseClick(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     source: Mapped[str] = mapped_column(String(80), default="learn")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class CoursePartnershipLead(Base):
+    __tablename__ = "course_partnership_leads"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organisation: Mapped[str] = mapped_column(String(180), nullable=False)
+    contact_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    work_email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    website: Mapped[str] = mapped_column(String(1000), default="")
+    organisation_type: Mapped[str] = mapped_column(String(60), default="learning_platform")
+    catalogue_size: Mapped[str] = mapped_column(String(60), default="")
+    categories: Mapped[str] = mapped_column(Text, default="")
+    partnership_goal: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="new", index=True)
+    internal_note: Mapped[str] = mapped_column(String(1200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
