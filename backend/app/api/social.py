@@ -1,9 +1,10 @@
+import asyncio
 import base64
 import binascii
 import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select
@@ -11,7 +12,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.core import ratelimit
 from app.core.security import hash_password, verify_password
-from app.db import get_db
+from app.db import get_db, SessionLocal
+from app.core.config import settings
+from app.core.security import jwt
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
                         PostReaction, PostMedia, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
                         ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember)
@@ -333,6 +336,41 @@ def conversations(user: User = Depends(get_current_user), db: Session = Depends(
         out.append({**t, "profile_id": p.id if p else None, "display_name": p.display_name if p else "Crosslore member", "headline": p.headline if p else ""})
     out.sort(key=lambda x: x["last_at"], reverse=True)
     return out
+
+
+@router.websocket("/inbox/ws")
+async def inbox_websocket(websocket: WebSocket, token: str = Query(...)):
+    """Authenticated inbox updates; database checks are scoped to this socket."""
+    await websocket.accept()
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        user_id = int(payload.get("sub", ""))
+        with SessionLocal() as db:
+            account = db.get(User, user_id)
+            if not account or not account.is_active:
+                await websocket.close(code=4401)
+                return
+        previous = None
+        while True:
+            with SessionLocal() as db:
+                counts = {
+                    "messages": db.scalar(select(func.count()).select_from(Message).where(Message.receiver_id == user_id, Message.is_read.is_(False))) or 0,
+                    "notifications": db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == user_id, Notification.is_read.is_(False))) or 0,
+                    "requests": db.scalar(select(func.count()).select_from(ConnectionRequest).where(ConnectionRequest.receiver_id == user_id, ConnectionRequest.status == "pending")) or 0,
+                }
+                latest = db.scalar(select(func.max(Notification.id)).where(Notification.user_id == user_id)) or 0
+            state = {**counts, "latest_notification_id": latest}
+            if state != previous:
+                await websocket.send_json(state)
+                previous = state
+            await asyncio.sleep(5)
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        try:
+            await websocket.close(code=4401)
+        except Exception:
+            pass
 
 
 @router.get("/inbox/unread")
