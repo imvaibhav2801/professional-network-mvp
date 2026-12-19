@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 const API=(process.env.NEXT_PUBLIC_API_URL||"https://professional-network-mvp.onrender.com").replace(/\/$/,"");
-type Item={id:number;verification_type:string;claim:string;evidence_url:string;status:string;reviewer_note:string;created_at:string;user_id:number};
+type Item={id:number;verification_type:string;claim:string;evidence_url:string;evidence_note:string;status:string;reviewer_note:string;created_at:string;user_id:number};
 export default function TrustPage(){
  const [items,setItems]=useState<Item[]>([]),[queue,setQueue]=useState<Item[]>([]),[kind,setKind]=useState("identity"),[claim,setClaim]=useState(""),[url,setUrl]=useState(""),[note,setNote]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[reviewer,setReviewer]=useState(false);
  const token=()=>typeof window!=="undefined"?localStorage.getItem("crosslore_token")||"":"";
