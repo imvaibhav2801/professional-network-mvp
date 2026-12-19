@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.core.config import settings
 from app.db import get_db
-from app.models import CourseProvider, LearningCourse, CourseCommunity, Group, GroupMember, Profile, User
+from app.models import CourseProvider, LearningCourse, CourseCommunity, CourseClick, Group, GroupMember, Profile, User
 
 router = APIRouter(prefix="/learn", tags=["Crosslore Learn"])
 
@@ -87,6 +87,26 @@ def discover_courses(q: str | None = Query(default=None, max_length=120), catego
         term = q.strip().lower()
         result = [x for x in result if term in " ".join([x["title"], x["summary"], x["category"], x["provider_name"], *x["tags"]]).lower()]
     return result
+
+@router.post("/courses/{course_id}/click")
+def track_course_click(course_id: int, source: str = Query(default="learn", max_length=80), user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    row = db.get(LearningCourse, course_id)
+    provider = db.get(CourseProvider, row.provider_id) if row else None
+    if not row or not provider or row.status != "approved" or provider.status != "approved":
+        raise HTTPException(404, "Course not found.")
+    db.add(CourseClick(course_id=row.id, user_id=user.id if user else None, source=source[:80]))
+    db.commit()
+    return {"redirect_url": row.purchase_url}
+
+@router.get("/analytics/mine")
+def provider_analytics(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    provider = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    if not provider:
+        return {"courses": 0, "pending": 0, "approved": 0, "external_clicks": 0}
+    rows = db.scalars(select(LearningCourse).where(LearningCourse.provider_id == provider.id)).all()
+    ids = [x.id for x in rows]
+    clicks = db.scalar(select(func.count(CourseClick.id)).where(CourseClick.course_id.in_(ids))) if ids else 0
+    return {"courses": len(rows), "pending": sum(x.status == "pending" for x in rows), "approved": sum(x.status == "approved" for x in rows), "external_clicks": clicks or 0}
 
 @router.get("/courses/{course_id}")
 def course_detail(course_id: int, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
