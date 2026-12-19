@@ -26,7 +26,7 @@ jobs:
         run: |
           python - <<'PY'
           from app.main import app
-          paths = {route.path for route in app.routes}
+          paths = set(app.openapi()["paths"])
           required = {
               "/api/v1/institutions",
               "/api/v1/institutions/{institution_id}/posts",
@@ -34,7 +34,7 @@ jobs:
           }
           missing = required - paths
           assert not missing, f"Missing institution routes: {sorted(missing)}"
-          print(f"Loaded {len(paths)} API routes.")
+          print(f"Loaded {len(paths)} API paths.")
           PY
 
   frontend:
