@@ -1,7 +1,7 @@
 "use client";
 
 import Logo from "@/components/Logo";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const accountPaths=["Student / Learner","Professional / Employee","Founder / Business owner","Freelancer / Consultant","Creator / Artist","Educator / Researcher","Skilled worker / Service provider","Organisation / Institution","Exploring opportunities","Other"];
@@ -17,6 +17,50 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleId, setGoogleId] = useState("");
+  const googleBox = useRef<HTMLDivElement>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  async function finish(token: string) {
+    const meResponse = await fetch(`${API}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!meResponse.ok) throw new Error("You are signed in, but we couldn't load your account. Please try again.");
+    const profileResponse = await fetch(`${API}/api/v1/profiles/me`, { headers: { Authorization: `Bearer ${token}` } });
+    const profile = profileResponse.ok ? await profileResponse.json() : null;
+    router.push(!profile || !profile.industry || !profile.role ? "/onboarding" : "/");
+  }
+
+  async function onGoogle(credential: string) {
+    setBusy(true); setMessage("");
+    try {
+      const r = await fetch(`${API}/api/v1/auth/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || "Google sign-in failed. Try again.");
+      localStorage.setItem("crosslore_token", d.access_token);
+      await finish(d.access_token);
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Google sign-in failed."); } finally { setBusy(false); }
+  }
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("mode") === "login") setMode("login");
+    fetch(`${API}/api/v1/auth/providers`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.google && d.google_client_id) setGoogleId(d.google_client_id); }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!googleId) return;
+    const init = () => {
+      const g = (window as any).google?.accounts?.id;
+      if (!g || !googleBox.current) return;
+      g.initialize({ client_id: googleId, callback: (resp: { credential: string }) => onGoogle(resp.credential) });
+      g.renderButton(googleBox.current, { theme: "outline", size: "large", text: "continue_with", shape: "pill", width: 340 });
+    };
+    if ((window as any).google?.accounts?.id) { init(); return; }
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client"; s.async = true; s.onload = init;
+    document.head.appendChild(s);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleId]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,19 +76,7 @@ export default function LoginPage() {
       if (!response.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
       localStorage.setItem("crosslore_token", data.access_token);
       if(mode==="register" && accountPath) localStorage.setItem("crosslore_signup_type",accountPath);
-      const meResponse = await fetch(`${API}/api/v1/auth/me`, {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      if (!meResponse.ok) throw new Error("Your account was created, but we couldn't load your profile.");
-      const profileResponse = await fetch(`${API}/api/v1/profiles/me`, {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      const profile = profileResponse.ok ? await profileResponse.json() : null;
-      if (!profile || !profile.industry || !profile.role) {
-        router.push("/onboarding");
-      } else {
-        router.push("/");
-      }
+      await finish(data.access_token);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to connect to Crosslore.");
     } finally {
@@ -64,6 +96,7 @@ export default function LoginPage() {
             <button type="button" onClick={() => { setMode("register"); setMessage(""); }} className={`rounded-md py-2 ${mode === "register" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>Create account</button>
             <button type="button" onClick={() => { setMode("login"); setMessage(""); }} className={`rounded-md py-2 ${mode === "login" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>Sign in</button>
           </div>
+          {googleId && <div className="mb-5 mt-5"><div ref={googleBox} className="flex min-h-[44px] justify-center" /><div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div></div>}
           <form onSubmit={submit} className="mt-5 space-y-4">
             {mode === "register" && <label className="block text-sm font-medium">Full name<input required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="Your name" /></label>}
             {mode === "register" && <label className="block text-sm font-medium">I am joining Crosslore as<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Choose your category</option>{accountPaths.map(x=><option key={x}>{x}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">You can add multiple roles and interests after creating your account.</span></label>}
@@ -71,6 +104,7 @@ export default function LoginPage() {
             <label className="block text-sm font-medium">Password<input required minLength={8} type="password" value={password} onChange={e => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="At least 8 characters" /></label>
             <button disabled={busy} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
+          {mode === "login" && <a href="/forgot-password" className="mt-3 block text-center text-xs font-semibold text-accent-ink underline">Forgot your password?</a>}
           {message && <p role="status" className="mt-4 rounded-lg bg-chip p-3 text-sm text-accent-ink">{message}</p>}
           <p className="mt-5 text-xs leading-5 text-muted">By continuing, you agree to use Crosslore respectfully. Keep your password private.</p>
         </section>

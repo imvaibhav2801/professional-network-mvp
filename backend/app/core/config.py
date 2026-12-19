@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     gemini_api_key: str = ""
     rate_limit_enabled: bool = True
+    # Google sign-in. Leave empty to hide the "Continue with Google" button.
+    google_client_id: str = ""
     # Optional SMTP settings for verification and password-reset emails.
     smtp_host: str = ""
     smtp_port: int = 587
