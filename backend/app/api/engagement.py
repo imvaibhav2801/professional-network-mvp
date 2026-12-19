@@ -33,23 +33,39 @@ def _clean_list(value, limit: int = 20, size: int = 60) -> list[str]:
 
 # ---------- posts: reactions, comments, saves ----------
 
+POST_REACTIONS = {"like": "Like", "celebrate": "Celebrate", "support": "Support", "love": "Love", "insightful": "Insightful", "curious": "Curious"}
+
 @router.post("/posts/{post_id}/react")
-def toggle_reaction(post_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def toggle_reaction(post_id: int, payload: dict = Body(default={}), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     post = db.get(Post, post_id)
     if not post:
         raise HTTPException(404, "Post not found")
-    existing = db.scalar(select(PostReaction).where(PostReaction.post_id == post_id, PostReaction.user_id == user.id))
-    if existing:
+    reaction = str(payload.get("reaction", "like")).lower().strip()
+    if reaction not in POST_REACTIONS:
+        raise HTTPException(422, "Choose a valid reaction.")
+    ratelimit.check(f"post-reaction:{user.id}", 120, 3600)
+    existing = db.scalar(select(PostReactionChoice).where(PostReactionChoice.post_id == post_id, PostReactionChoice.user_id == user.id))
+    legacy = db.scalar(select(PostReaction).where(PostReaction.post_id == post_id, PostReaction.user_id == user.id))
+    if existing and existing.reaction == reaction:
         db.delete(existing)
-        liked = False
+        if legacy: db.delete(legacy)
+        my_reaction = None
     else:
-        db.add(PostReaction(post_id=post_id, user_id=user.id))
-        liked = True
+        if existing:
+            existing.reaction = reaction
+        else:
+            db.add(PostReactionChoice(post_id=post_id, user_id=user.id, reaction=reaction))
+        if legacy: db.delete(legacy)
+        my_reaction = reaction
         if post.author_id != user.id:
-            db.add(Notification(user_id=post.author_id, kind="reaction", message=f"{_name(db, user.id)} appreciated your post."))
+            db.add(Notification(user_id=post.author_id, kind="reaction", message=f"{_name(db, user.id)} reacted {POST_REACTIONS[reaction].lower()} to your post."))
     db.commit()
-    count = db.scalar(select(func.count()).select_from(PostReaction).where(PostReaction.post_id == post_id)) or 0
-    return {"liked": liked, "likes": count}
+    counts = {key: 0 for key in POST_REACTIONS}
+    for key, count in db.execute(select(PostReactionChoice.reaction, func.count()).where(PostReactionChoice.post_id == post_id).group_by(PostReactionChoice.reaction)).all():
+        if key in counts: counts[key] = count
+    legacy_count = db.scalar(select(func.count()).select_from(PostReaction).where(PostReaction.post_id == post_id)) or 0
+    counts["like"] += legacy_count
+    return {"my_reaction": my_reaction, "reactions": counts, "likes": sum(counts.values()), "liked": my_reaction is not None}
 
 
 @router.post("/posts/{post_id}/save")
