@@ -12,9 +12,8 @@ export default function NotificationsPage(){
  const [items,setItems]=useState<Notice[]>([]),[requests,setRequests]=useState<Request[]>([]);
  const [userId,setUserId]=useState<number|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState<number|null>(null);
  const [loading,setLoading]=useState(true),[filter,setFilter]=useState<"all"|"unread">("all"),[markingAll,setMarkingAll]=useState(false);
- const token=()=>typeof window!=="undefined"?localStorage.getItem("crosslore_token"):"";
  const load=useCallback(async()=>{
-  const t=token();if(!t){setError("Sign in to view your notifications and connection requests.");setLoading(false);return;}
+  const t=getStoredToken();if(!t){setError("Sign in to view your notifications and connection requests.");setLoading(false);return;}
   try{
    setError("");
    const headers={Authorization:`Bearer ${t}`};
