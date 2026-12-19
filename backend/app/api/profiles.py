@@ -274,8 +274,13 @@ class ShowcasePayload(BaseModel):
 
 def serialize_showcase(item: ProfileShowcase | None) -> dict:
     if not item:
-        return {"experience": [], "education": [], "services": [], "portfolio": [], "achievements": [], "links": [], "availability": ""}
-    return {key: json.loads(getattr(item, key) or "[]") for key in ("experience", "education", "services", "portfolio", "achievements", "links")} | {"availability": item.availability or ""}
+        return {"experience": [], "education": [], "services": [], "portfolio": [], "achievements": [], "links": [], "languages": [], "career_preferences": [], "availability": ""}
+    values = {key: json.loads(getattr(item, key) or "[]") for key in ("experience", "education", "services", "portfolio", "achievements", "links")}
+    stored_links = values["links"]
+    values["languages"] = [{"name": link.get("label", ""), "proficiency": link.get("description", "Conversational")} for link in stored_links if link.get("type") == "__language__" and link.get("label")]
+    values["career_preferences"] = [link.get("label", "") for link in stored_links if link.get("type") == "__career__" and link.get("label")]
+    values["links"] = [link for link in stored_links if link.get("type") not in ("__language__", "__career__")]
+    return values | {"availability": item.availability or ""}
 
 
 @router.get("/me/showcase")
