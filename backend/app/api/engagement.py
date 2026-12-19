@@ -7,7 +7,7 @@ from app.core import ratelimit
 from app.core.config import settings
 from app.db import get_db
 from app.models import (Block, MatchFeedback, Notification, Post, PostComment, PostReaction, Profile, ProfileMeta,
-                        Project, ProjectJoinRequest, Referral, SavedPost, User)
+                        Project, ProjectJoinRequest, PostReactionChoice, Referral, SavedPost, User)
 from app.services.extras import MEMBER_TYPES, extras_for, invite_code_for
 from app.services.feed import author_names, serialize_posts
 from app.services.reputation import award_points
