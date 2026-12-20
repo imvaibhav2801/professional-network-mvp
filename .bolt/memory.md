@@ -7,27 +7,24 @@
 
 ## Brand personality & voice
 
-- Professional but energetic; brand identity is electric yellow + black, intentionally restrained so yellow reads as emphasis rather than decoration.
 - Voice in UI copy is clear and action-oriented ("Describe → Discover → Connect").
+- Original color scheme is the user's explicit preference: yellow gradient hero background, logo's original colors, and a blue/teal/orange hero illustration. Do NOT reintroduce a yellow/black-only theme — a prior redesign to electric yellow + black was fully rejected and reverted at the user's request.
 
 ## Visual design & UX direction
 
-- Single clean design system in one stylesheet (replaced five stacked `!important` "patch" layers).
-- Light theme: crisp white/off-white surfaces, near-black ink, electric yellow as purposeful accent (highlights, badges, focus rings, selection color). Dark mode: true black with electric yellow accents.
-- Primary buttons are black (yellow for emphasis); avoid wall-to-wall yellow gradients — the old yellow gradient hero background was replaced with calm off-white for contrast.
-- Logo mark and hero illustration ("people connecting" graphic) use black/white/yellow; do not reintroduce blue/purple.
-- Shared design tokens for headings, links, accents — prefer tokens over color literals site-wide.
-- Homepage structure: hero with AI search bar → "Describe → Discover → Connect" section with black highlights band → Nearby → ecosystem overview → multi-column footer (Discover, Work, Organisations, You).
-- User wants bolder yellow possible easily; theme file allows per-element yellow section backgrounds.
+- Original stylesheet (layered with `!important` patch layers) and original homepage layout/structure were restored and must be preserved as-is.
+- Hero: original yellow gradient background; hero illustration uses blue/teal/orange; logo mark restored to original colors.
+- Do not apply color changes, new design systems, or consolidated token files without explicit approval — layout-only refinements (spacing, alignment) were offered as a safe alternative but not yet requested.
 
 ## Decisions, constraints & rationale
 
-- Yellow/black theme must be preserved; site structure is open to change for professionalism.
-- Keep the stylesheet as one coherent system; avoid adding override layers or `!important` patches.
-- Fixed pre-existing build corruption: duplicated `export default` lines and doubled function declarations in Community Guidelines and Help Centre pages — watch for similar typo corruption in other pages.
+- Color scheme is untouchable: user said "no change the color as it was before, you messed up" — any visual redesign of colors is a regression.
+- Keep the existing layered stylesheet structure; do not consolidate or replace it.
+- Fixed pre-existing build corruption: duplicated `export default` lines and doubled function declarations in Community Guidelines and Help Centre pages — these fixes were kept through the revert; watch for similar typo corruption in other pages.
 - Frontend dependencies may need installing before builds.
+- Version History (clock icon in header) is available to the user for restoring snapshots.
 
 ## Open questions & assumptions
 
-- Whether the user wants more yellow (e.g., yellow section backgrounds on more marketing pages) — currently a one-line change per element.
+- Whether the user later wants layout/professionalism improvements that don't touch colors — offered, unanswered.
 - No `.bolt/prompt` global instructions exist yet.
