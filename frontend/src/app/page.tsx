@@ -60,6 +60,23 @@ export default function Home(){
    <Constellation/>
   </div>
  </section>}
+ <section className="mx-auto max-w-[1386px] px-4 pt-5 sm:px-7">
+  <div className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-7">
+   <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl"/>
+   <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-center">
+    <div className="max-w-2xl">
+     <div className="inline-flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-ink"><span className="h-2 w-2 rounded-full bg-accent"/> Crosslore Nearby</div>
+     <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">The right person could be just a few kilometres away.</h2>
+     <p className="mt-2 max-w-xl text-sm leading-6 text-soft">Find people from any profession around you. Looking for a dancer, photographer, designer, tutor or developer? Choose your radius and discover opted-in professionals nearby.</p>
+     <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted"><span className="rounded-full border border-line bg-surface-2 px-3 py-1.5">1–500 km radius</span><span className="rounded-full border border-line bg-surface-2 px-3 py-1.5">Any profession or skill</span><span className="rounded-full border border-line bg-surface-2 px-3 py-1.5">Privacy-controlled discovery</span></div>
+    </div>
+    <div className="relative flex shrink-0 flex-col gap-2 sm:flex-row md:flex-col">
+     <a href="/discover" className="inline-flex items-center justify-center rounded-xl bg-accent-grad px-6 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Find people near me <span className="ml-2">→</span></a>
+     <a href="/discover" className="inline-flex items-center justify-center rounded-xl border border-line bg-surface px-6 py-3 text-sm font-semibold text-ink hover:bg-surface-2">Explore all professionals</a>
+    </div>
+   </div>
+  </div>
+ </section>
  <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-7 lg:grid-cols-[220px_minmax(0,1fr)_280px]">
  <aside className="hidden lg:block"><div className="sticky top-[94px] max-h-[calc(100vh-110px)] space-y-4 overflow-y-auto pr-1"><div className="rounded-2xl border border-line bg-surface p-4"><div className="flex items-center gap-3">{mine?<PhotoAvatar id={mine.id} name={userName} size={48}/>:<Avatar name={userName} size="lg"/>}<div className="min-w-0"><a href={signedIn?"/profile/me":"/login"} className="block truncate text-sm font-bold hover:underline">{signedIn?userName:"Join Crosslore"}</a><span className="line-clamp-2 text-xs text-muted">{mine?.headline||"Professional community"}</span></div></div><a href="/onboarding" className="mt-4 block rounded-lg bg-surface-2 px-3 py-2.5 text-center text-xs font-semibold text-accent-ink">Edit identity basics ↗</a><a href="/profile/edit" className="mt-2 block rounded-lg border border-line px-3 py-2.5 text-center text-xs font-semibold text-accent-ink">Expand your profile ↗</a></div>
  <nav aria-label="Main" className="rounded-2xl border border-line bg-surface p-2">{navGroups.map((g,gi)=>{const hasActive=g.items.some(it=>!it.href&&section===it.label);const closed=!!g.title&&closedGroups.includes(g.title)&&!hasActive;return <div key={gi} className={gi>0?"mt-1.5 border-t border-line pt-1.5":""}>{g.title&&<button type="button" aria-expanded={!closed} onClick={()=>setClosedGroups(v=>v.includes(g.title)?v.filter(x=>x!==g.title):[...v,g.title])} className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[11px] font-semibold text-muted hover:text-ink"><span>{g.title}</span><span aria-hidden className={`text-[10px] transition-transform ${closed?"":"rotate-180"}`}>▾</span></button>}{!closed&&g.items.map(it=>{const active=!it.href&&section===it.label;const cls=`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-[13px] font-medium ${active?"border-line bg-surface-2 font-semibold text-ink":"border-transparent text-soft hover:border-line hover:bg-surface-2 hover:text-ink"}`;const inner=<><Icon name={it.icon} size={16}/><span className="truncate">{it.label}</span>{it.badge&&<span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-ink">{it.badge}</span>}{it.dot&&<span className="ml-auto h-2 w-2 rounded-full bg-accent"/>}</>;return it.href?<a key={it.label} href={it.href} className={cls}>{inner}</a>:<button key={it.label} aria-current={active?"page":undefined} onClick={()=>setSection(it.label)} className={cls}>{inner}</button>})}</div>})}</nav>
