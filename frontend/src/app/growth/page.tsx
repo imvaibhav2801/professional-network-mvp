@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, getToken } from "@/lib/api";
+import AppHeader from "@/components/AppHeader";
 
 type Match = { reason: string; event?: { id:number; title:string; description:string; topic:string; location:string; starts_at:string }; opportunity?: { id:number; title:string; category:string; type:string; organizer:string; description:string; location:string; deadline:string; apply_url:string; verified:boolean } };
 type Growth = {
@@ -24,7 +25,7 @@ export default function GrowthPage() {
   },[]);
   useEffect(()=>{const active=!!getToken();setSignedIn(active);if(active)void refresh();},[refresh]);
 
-  return <main className="min-h-screen px-4 py-10 text-ink sm:px-6">
+  return <main className="min-h-screen px-4 py-10 text-ink sm:px-6"><AppHeader/>
     <div className="mx-auto max-w-6xl">
       <a href="/" className="text-sm text-muted hover:text-ink">← Crosslore</a>
       <section className="mt-7 overflow-hidden rounded-3xl bg-accent-grad p-7 text-white sm:p-10">
