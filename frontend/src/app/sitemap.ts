@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const baseUrl = "https://crosslore-git-main-heeben.vercel.app";
+const baseUrl = "https://crosslore.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const publicRoutes = [
