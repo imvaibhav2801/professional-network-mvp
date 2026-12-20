@@ -4,12 +4,13 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import (
     ConnectionRequest, Endorsement, Event, JobPosting, LearningCourse, Opportunity, Post, PostComment,
     PostReaction, Profile, ProfileExtra, ProfileFollow, ProfileShowcase, ProfileView, Recommendation,
-    ReputationEvent, SavedPost, User,
+    ReputationEvent, SavedPost, User, ProfessionalActivityMetric,
 )
 
 router = APIRouter(prefix="/insights", tags=["insights"])
@@ -157,6 +158,46 @@ TRENDS = [
     {"title": "Short video and newsletters", "body": "Creators and companies are mixing quick video, posts and email newsletters to build an audience beyond their network."},
     {"title": "Cross-field collaboration", "body": "Teams that mix design, technology, business and the arts keep appearing in new ventures. That is the gap Crosslore is built to close."},
 ]
+
+
+
+class ActivityMetricIn(BaseModel):
+    activity_type: str = Field(pattern="^(website|call)$")
+    duration_seconds: int = Field(ge=1, le=120)
+    section: str = Field(default="", max_length=60)
+
+
+@router.post("/activity")
+def record_activity(payload: ActivityMetricIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = ProfessionalActivityMetric(user_id=user.id, activity_type=payload.activity_type,
+        duration_seconds=payload.duration_seconds, section=payload.section.strip().lower()[:60])
+    db.add(row)
+    db.commit()
+    return {"recorded": True}
+
+
+@router.get("/activity")
+def activity_insights(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(select(ProfessionalActivityMetric).where(ProfessionalActivityMetric.user_id == user.id)).all()
+    def totals(days):
+        chosen = rows if days is None else [r for r in rows if _aware(r.created_at) >= now - timedelta(days=days)]
+        web = sum(r.duration_seconds for r in chosen if r.activity_type == "website")
+        calls = sum(r.duration_seconds for r in chosen if r.activity_type == "call")
+        return web, calls, chosen
+    web7, call7, _ = totals(7)
+    web30, call30, recent = totals(30)
+    weball, callall, _ = totals(None)
+    sections = {}
+    for row in recent:
+        if row.activity_type == "website":
+            key = row.section or "Other"
+            sections[key] = sections.get(key, 0) + row.duration_seconds
+    return {"website_seconds_7d": web7, "website_seconds_30d": web30, "website_seconds_total": weball,
+        "call_seconds_7d": call7, "call_seconds_30d": call30, "call_seconds_total": callall,
+        "call_sessions_30d": sum(1 for r in recent if r.activity_type == "call"),
+        "sections_30d": [{"name": k, "seconds": v} for k, v in sorted(sections.items(), key=lambda x: -x[1])[:8]],
+        "tracked_since": min((_aware(r.created_at) for r in rows), default=None)}
 
 
 @router.get("/news")
