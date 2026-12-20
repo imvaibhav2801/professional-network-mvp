@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     digest_secret: str = ""
     # Lets the founder read investor enquiries via GET /public/investor-interest (header X-Admin-Secret). Empty disables it.
     admin_secret: str = ""
+    # Comma-separated account emails allowed to use the /admin moderation and metrics tools.
+    admin_emails: str = ""
     redis_url: str = ""
     jitsi_domain: str = "meet.jit.si"
 

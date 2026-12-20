@@ -52,6 +52,8 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == email))
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="This account has been suspended. Contact support if you think this is a mistake.")
     token = issue_session(db, user.id, request)
     db.commit()
     return TokenOutput(access_token=token)
