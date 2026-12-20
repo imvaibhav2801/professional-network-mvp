@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.security import create_access_token, jwt
 from app.db import get_db
 from app.models import SecuritySession, User
+from app.services.email import send_email
 
 router = APIRouter(prefix="/security", tags=["account security"])
 
@@ -16,7 +17,12 @@ def issue_session(db: Session, user_id: int, request: Request) -> str:
     session_id = uuid4().hex
     agent = (request.headers.get("user-agent") or "Unknown device")[:500]
     ip = request.client.host if request.client else ""
+    previous = db.scalars(select(SecuritySession).where(SecuritySession.user_id == user_id).order_by(SecuritySession.created_at.desc()).limit(10)).all()
     db.add(SecuritySession(id=session_id, user_id=user_id, user_agent=agent, ip_address=ip))
+    if previous and not any(row.user_agent == agent and row.ip_address == ip for row in previous):
+        account = db.get(User, user_id)
+        if account:
+            send_email(account.email, "New sign-in to your Crosslore account", f"A sign-in from a new device or network was detected.\\n\\nDevice: {agent[:180]}\\nIP address: {ip or 'Unavailable'}\\nTime: {datetime.now(timezone.utc).isoformat()}\\n\\nIf this was not you, open Settings → Security Centre, revoke unfamiliar sessions and change your password.")
     return create_access_token(str(user_id), session_id)
 
 @router.get("/sessions")
