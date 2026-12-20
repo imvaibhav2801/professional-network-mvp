@@ -1,0 +1,58 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.api.deps import get_current_user
+from app.core.config import settings
+from app.core.security import create_access_token, jwt
+from app.db import get_db
+from app.models import SecuritySession, User
+
+router = APIRouter(prefix="/security", tags=["account security"])
+
+def issue_session(db: Session, user_id: int, request: Request) -> str:
+    session_id = uuid4().hex
+    agent = (request.headers.get("user-agent") or "Unknown device")[:500]
+    ip = request.client.host if request.client else ""
+    db.add(SecuritySession(id=session_id, user_id=user_id, user_agent=agent, ip_address=ip))
+    return create_access_token(str(user_id), session_id)
+
+@router.get("/sessions")
+def list_sessions(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    current_id = None
+    try:
+        current_id = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]).get("jti")
+    except Exception:
+        pass
+    rows = db.scalars(select(SecuritySession).where(SecuritySession.user_id == user.id, SecuritySession.revoked_at.is_(None)).order_by(SecuritySession.last_seen_at.desc()).limit(50)).all()
+    return [{"id": r.id, "device": r.user_agent, "ip_address": r.ip_address, "created_at": r.created_at.isoformat(), "last_seen_at": r.last_seen_at.isoformat(), "is_current": r.id == current_id} for r in rows]
+
+@router.delete("/sessions/{session_id}")
+def revoke_session(session_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(SecuritySession).where(SecuritySession.id == session_id, SecuritySession.user_id == user.id))
+    if not row:
+        raise HTTPException(404, "Session not found")
+    row.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"status": "revoked"}
+
+@router.post("/sessions/revoke-others")
+def revoke_other_sessions(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    current_id = None
+    try:
+        current_id = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]).get("jti")
+    except Exception:
+        pass
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(select(SecuritySession).where(SecuritySession.user_id == user.id, SecuritySession.revoked_at.is_(None))).all()
+    count = 0
+    for row in rows:
+        if row.id != current_id:
+            row.revoked_at = now
+            count += 1
+    db.commit()
+    return {"status": "revoked", "count": count}
