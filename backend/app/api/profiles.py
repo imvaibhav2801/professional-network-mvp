@@ -22,6 +22,25 @@ def serialize(profile: Profile) -> dict:
         "collaboration_goals": json.loads(profile.collaboration_goals or "[]"), "about": profile.about,
     }
 
+
+@router.get("/suggestions")
+def profile_search_suggestions(q: str = Query(min_length=2, max_length=100), limit: int = Query(default=8, ge=1, le=12), viewer: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    """Lightweight people autocomplete, respecting membership visibility and blocks."""
+    term = q.strip()
+    if len(term) < 2: return []
+    statement = select(Profile).where(or_(Profile.display_name.ilike(f"{term}%"), Profile.display_name.ilike(f"% {term}%"), Profile.headline.ilike(f"%{term}%"), Profile.industry.ilike(f"%{term}%"), Profile.role.ilike(f"%{term}%")))
+    if viewer is not None:
+        statement = statement.where(Profile.user_id != viewer.id)
+        from app.models import Block
+        blocked = set(db.scalars(select(Block.blocked_id).where(Block.blocker_id == viewer.id)).all())
+        blocked.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == viewer.id)).all())
+        if blocked: statement = statement.where(Profile.user_id.not_in(blocked))
+    else:
+        hidden = members_only_ids(db)
+        if hidden: statement = statement.where(Profile.user_id.not_in(hidden))
+    rows = db.scalars(statement.order_by(Profile.updated_at.desc()).limit(limit)).all()
+    return [{"id":p.id,"user_id":p.user_id,"display_name":p.display_name,"headline":p.headline,"industry":p.industry,"role":p.role,"location":p.location} for p in rows]
+
 @router.get("/me", response_model=ProfileRead)
 def my_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
