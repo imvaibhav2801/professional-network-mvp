@@ -70,7 +70,42 @@ export default function MessagesPage() {
     setSending(false);
   }
 
-  async function sendVoice(blob: Blob) {\n    if (!target || sending) return;\n    if (blob.size > 1_200_000) { setError("Voice notes must be under 1.2 MB. Please record a shorter note."); return; }\n    const mime = blob.type.toLowerCase().startsWith("audio/ogg") ? "audio/ogg" : blob.type.toLowerCase().startsWith("audio/mp4") ? "audio/mp4" : "audio/webm";\n    const reader = new FileReader();\n    reader.onload = async () => {\n      const encoded = String(reader.result || "").split(",")[1];\n      if (!encoded) { setError("Could not read this voice note."); return; }\n      setSending(true);\n      try {\n        const body = `crosslore-audio:${mime};base64,${encoded}`;\n        const d = await api<Message>(`/messages/${target}`, { method: "POST", body: { body } });\n        setItems((v) => [...v, { id: d.id, sender_id: me ?? -1, body: d.body, created_at: d.created_at }]);\n        setError(""); loadConvos();\n      } catch (err) { setError(err instanceof Error ? err.message : "Could not send voice note."); }\n      finally { setSending(false); }\n    };\n    reader.readAsDataURL(blob);\n  }\n\n  function startRecording() {\n    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError("Voice recording is not supported in this browser."); return; }\n    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {\n      const preferred = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));\n      const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);\n      chunks.current = []; recorder.current = rec;\n      rec.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };\n      rec.onstop = () => { stream.getTracks().forEach((track) => track.stop()); if (timer.current) window.clearInterval(timer.current); setRecording(false); setRecordingTime(0); const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" }); if (blob.size) void sendVoice(blob); };\n      rec.start(); setRecording(true); setRecordingTime(0);\n      timer.current = window.setInterval(() => setRecordingTime((v) => v + 1), 1000);\n    }).catch(() => setError("Allow microphone access to record a voice note."));\n  }\n\n  function stopRecording() { if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop(); }\n\n  const current = convos.find((c) => c.user_id === target) || (extra && extra.user_id === target ? extra : null);
+  async function sendVoice(blob: Blob) {
+    if (!target || sending) return;
+    if (blob.size > 1_200_000) { setError("Voice notes must be under 1.2 MB. Please record a shorter note."); return; }
+    const mime = blob.type.toLowerCase().startsWith("audio/ogg") ? "audio/ogg" : blob.type.toLowerCase().startsWith("audio/mp4") ? "audio/mp4" : "audio/webm";
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const encoded = String(reader.result || "").split(",")[1];
+      if (!encoded) { setError("Could not read this voice note."); return; }
+      setSending(true);
+      try {
+        const body = `crosslore-audio:${mime};base64,${encoded}`;
+        const d = await api<Message>(`/messages/${target}`, { method: "POST", body: { body } });
+        setItems((v) => [...v, { id: d.id, sender_id: me ?? -1, body: d.body, created_at: d.created_at }]);
+        setError(""); loadConvos();
+      } catch (err) { setError(err instanceof Error ? err.message : "Could not send voice note."); }
+      finally { setSending(false); }
+    };
+    reader.readAsDataURL(blob);
+  }
+
+  function startRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError("Voice recording is not supported in this browser."); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      const preferred = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+      const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
+      chunks.current = []; recorder.current = rec;
+      rec.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
+      rec.onstop = () => { stream.getTracks().forEach((track) => track.stop()); if (timer.current) window.clearInterval(timer.current); setRecording(false); setRecordingTime(0); const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" }); if (blob.size) void sendVoice(blob); };
+      rec.start(); setRecording(true); setRecordingTime(0);
+      timer.current = window.setInterval(() => setRecordingTime((v) => v + 1), 1000);
+    }).catch(() => setError("Allow microphone access to record a voice note."));
+  }
+
+  function stopRecording() { if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop(); }
+
+  const current = convos.find((c) => c.user_id === target) || (extra && extra.user_id === target ? extra : null);
   const list = extra && !convos.some((c) => c.user_id === extra.user_id) ? [extra, ...convos] : convos;
 
   return (
