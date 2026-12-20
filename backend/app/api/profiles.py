@@ -134,46 +134,60 @@ def recommended_people(user: User = Depends(get_current_user), db: Session = Dep
     return [{"id": p.id, "user_id": p.user_id, "display_name": p.display_name, "headline": p.headline, "industry": p.industry, "role": p.role, "location": p.location, "skills": json.loads(p.skills or "[]"), "interests": json.loads(p.interests or "[]"), "match_score": score, "match_reason": why, "member_type": extras[p.user_id]["member_type"], "verified": extras[p.user_id]["verified"]} for score, p, why in ranked[:limit]]
 
 
+class NearbyLocationPayload(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    share_location: bool = True
+
+@router.get("/me/location")
+def my_discovery_location(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not profile: raise HTTPException(404, "Complete your profile first.")
+    return {"location": profile.location, "nearby_discovery_enabled": bool(profile.nearby_discovery_enabled)}
+
+@router.put("/me/location")
+def update_discovery_location(payload: NearbyLocationPayload, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not profile: raise HTTPException(404, "Complete your profile before enabling nearby discovery.")
+    profile.latitude = payload.latitude if payload.share_location else None
+    profile.longitude = payload.longitude if payload.share_location else None
+    profile.nearby_discovery_enabled = payload.share_location
+    db.commit()
+    return {"nearby_discovery_enabled": bool(profile.nearby_discovery_enabled), "message": "Nearby discovery preference updated."}
+
 @router.get("/nearby/me")
-def nearby_profiles(
-    location: str = Query(default="", max_length=120),
-    q: str | None = Query(default=None, max_length=100),
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    mine = db.scalar(select(Profile).where(Profile.user_id == user.id))
-    search_location = location.strip() or (mine.location.strip() if mine else "")
-    if len(search_location) < 2:
-        raise HTTPException(400, "Add an approximate area or city to your profile, or enter a location to search.")
-    blocked_ids = set()
+def nearby_profiles(latitude: float = Query(ge=-90, le=90), longitude: float = Query(ge=-180, le=180), radius_km: float = Query(default=25, ge=1, le=500), q: str | None = Query(default=None, max_length=100), industry: str | None = Query(default=None, max_length=80), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Find opted-in members by great-circle distance without exposing their coordinates."""
+    import math
     from app.models import Block
-    blocked_ids.update(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
-    blocked_ids.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
-    statement = select(Profile).where(
-        Profile.user_id != user.id,
-        Profile.location.ilike(f"%{search_location}%"),
-        Profile.location != "",
-    )
-    rows = db.scalars(statement.order_by(Profile.updated_at.desc()).limit(100)).all()
+    blocked = set(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
+    blocked.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
+    candidates = db.scalars(select(Profile).where(Profile.user_id != user.id, Profile.nearby_discovery_enabled.is_(True), Profile.latitude.is_not(None), Profile.longitude.is_not(None))).all()
     needle = (q or "").strip().lower()
+    selected_industry = (industry or "").strip().lower()
     result = []
-    for profile in rows:
-        if profile.user_id in blocked_ids:
-            continue
+    for profile in candidates:
+        if profile.user_id in blocked: continue
+        lat1, lon1 = math.radians(latitude), math.radians(longitude)
+        lat2, lon2 = math.radians(profile.latitude), math.radians(profile.longitude)
+        dlat, dlon = lat2-lat1, lon2-lon1
+        a = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
+        distance = 6371.0088 * 2 * math.asin(math.sqrt(min(1.0, a)))
+        if distance > radius_km: continue
         data = serialize(profile)
-        if needle and needle not in " ".join([
-            data["display_name"], data["headline"], data["industry"], data["role"],
-            " ".join(data["skills"]), " ".join(data["interests"])
-        ]).lower():
-            continue
+        searchable = " ".join([data["display_name"], data["headline"], data["industry"], data["role"], data["about"], " ".join(data["skills"]), " ".join(data["interests"])]).lower()
+        if needle and needle not in searchable: continue
+        if selected_industry and selected_industry not in (profile.industry or "").lower(): continue
+        data["distance_km"] = round(distance, 1)
         data["match_score"] = 0
-        data["match_reason"] = f"Has listed {profile.location} as their area"
+        data["match_reason"] = "Within " + str(round(distance, 1)) + " km of your search location"
         result.append(data)
-    extras = extras_for(db, [r["user_id"] for r in result])
-    for r in result:
-        r["member_type"] = extras[r["user_id"]]["member_type"]
-        r["verified"] = extras[r["user_id"]]["verified"]
-    return result
+    result.sort(key=lambda item: item["distance_km"])
+    extras = extras_for(db, [item["user_id"] for item in result])
+    for item in result:
+        item["member_type"] = extras[item["user_id"]]["member_type"]
+        item["verified"] = extras[item["user_id"]]["verified"]
+    return result[:100]
 
 
 
