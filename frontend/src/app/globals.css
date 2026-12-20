@@ -191,7 +191,7 @@ h1,h2,h3,.cl-logo {color:#080808!important}
 
 /* Tab groups: bordered container, outlined active tab (see .cl-tabs). */
 [role="tablist"].cl-tabs{border:1px solid #d9d6a0!important;background:#fff!important;padding:4px!important;gap:4px}
-[role="tab"].cl-tab:hover{background:#fbfbe3!important;border-color:#e6e4c8!important}
+[role="tab"].cl-tab[aria-selected="false"]:hover{background:#fbfbe3!important;border-color:#e6e4c8!important}
 [role="tab"][aria-selected="true"],
 [role="tab"][data-state="active"],
 [role="tablist"] > button[aria-selected="true"] {

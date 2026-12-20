@@ -38,7 +38,7 @@ export default function Home(){
   {title:"My network",items:[{label:"My network",icon:"users",href:"/network"},{label:"Messages",icon:"mail",dot:true},{label:"Groups",icon:"grid"},{label:"Calls & meetings",icon:"video"}]},
   {title:"Work & growth",items:[{label:"Opportunities",icon:"briefcase"},{label:"Career",icon:"award"},{label:"Learn",icon:"book",href:"/learn"},{label:"Projects & Services",icon:"share",href:"/hub"},{label:"Events",icon:"calendar",href:"/hub"},{label:"Collaborate",icon:"share"}]},
   {title:"Organisations",items:[{label:"Ecosystem",icon:"users",href:"/ecosystem"},{label:"Agencies",icon:"briefcase",href:"/agencies"},{label:"Institutions",icon:"grid",href:"/institutions"}]},
-  {title:"Career tools",items:[{label:"Resume builder",icon:"edit",href:"/resume"},{label:"Career Navigator",icon:"sparkles",href:"/career-assistant"},{label:"Profile analytics",icon:"eye",href:"/analytics"},{label:"Trust & verification",icon:"check",href:"/trust"}]},
+  {title:"Career tools",items:[{label:"Resume builder",icon:"edit",href:"/resume"},{label:"Career Navigator",icon:"sparkles",href:"/career-assistant"},{label:"Profile analytics",icon:"eye",href:"/analytics"},{label:"News",icon:"bell",href:"/news"},{label:"Trust & verification",icon:"check",href:"/trust"}]},
   {title:"You",items:[{label:"Saved",icon:"bookmark",href:"/saved"},{label:"Settings",icon:"settings",href:"/settings"}]}
  ];
  return <main className="cl-shell min-h-screen bg-transparent text-ink">
