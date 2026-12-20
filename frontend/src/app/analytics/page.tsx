@@ -17,6 +17,7 @@ type Data = {
 };
 
 const card = "rounded-2xl border border-line bg-surface p-5";
+const fmt=(n:number)=>{const h=Math.floor(n/3600),m=Math.floor((n%3600)/60);return h?`${h}h ${m}m`:`${m}m`;};
 
 function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return <div className="rounded-xl border border-line bg-surface-2 p-4"><p className="text-xs font-medium text-muted">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p>{hint && <p className="mt-0.5 text-[11px] text-muted">{hint}</p>}</div>;
