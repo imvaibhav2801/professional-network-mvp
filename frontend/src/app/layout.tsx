@@ -3,7 +3,7 @@ import "./globals.css";
 import NavigationProgress from "@/components/NavigationProgress";
 import ActivityTracker from "@/components/ActivityTracker";
 
-const siteUrl = "https://crosslore-git-main-heeben.vercel.app";
+const siteUrl = "https://crosslore.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
