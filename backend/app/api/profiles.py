@@ -160,8 +160,9 @@ def nearby_profiles(
 
 @router.get("/connect/search")
 def connect_search(
-    q: str = Query(..., min_length=3, max_length=300),
+    q: str | None = Query(default=None, min_length=3, max_length=300),
     location: str | None = Query(default=None, max_length=120),
+    industry: str | None = Query(default=None, max_length=80),
     availability: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=30, ge=1, le=60),
     user: User | None = Depends(get_optional_user),
@@ -170,7 +171,7 @@ def connect_search(
     """Natural-language talent discovery across public professional profiles."""
     import re
     from app.models import Block
-    words = [w for w in re.findall(r"[a-zA-Z0-9+#.]+", q.lower()) if len(w) > 1]
+    words = [w for w in re.findall(r"[a-zA-Z0-9+#.]+", (q or "").lower()) if len(w) > 1]
     stop = {"i", "need", "find", "looking", "for", "someone", "who", "can", "help", "me", "with", "a", "an", "the", "to", "my", "in", "on", "and", "or", "that", "is", "are", "of", "人"}
     terms = [w for w in words if w not in stop]
     alias_groups = [
@@ -197,6 +198,7 @@ def connect_search(
     candidates = db.scalars(select(Profile).where(Profile.user_id != (user.id if user else -1))).all()
     ranked = []
     loc = (location or "").strip().lower()
+    selected_industry = (industry or "").strip().lower()
     for profile in candidates:
         if profile.user_id in blocked_ids:
             continue
@@ -235,6 +237,11 @@ def connect_search(
                 matched.append(term)
         if availability and availability.lower() not in available.lower():
             continue
+        if selected_industry:
+            if selected_industry not in (profile.industry or "").lower():
+                continue
+            score += 12
+            matched.append(selected_industry)
         if loc:
             if loc not in (profile.location or "").lower():
                 continue
