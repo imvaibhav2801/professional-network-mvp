@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./crosslore.db"
     jwt_secret: str = "change-this-development-secret-before-deploying"
     jwt_algorithm: str = "HS256"
-    access_token_minutes: int = 10080
+    access_token_minutes: int = 43200
     frontend_url: str = "http://localhost:3000"
     gemini_api_key: str = ""
     # Comma-separated account emails allowed to review verification requests.
