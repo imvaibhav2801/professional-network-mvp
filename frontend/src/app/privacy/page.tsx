@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy Policy | Crosslore",
   description: "Learn what information Crosslore collects, how it is used, who can see it, and the choices available to members.",
-  alternates: { canonical: "https://crosslore-git-main-heeben.vercel.app/privacy" },
+  alternates: { canonical: "https://crosslore.vercel.app/privacy" },
 };
 
 export default function Privacy() {
