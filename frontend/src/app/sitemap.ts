@@ -6,6 +6,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const publicRoutes = [
     "",
     "/about",
+    "/privacy",
+    "/terms",
+    "/contact",
     "/connect",
     "/discover",
     "/opportunities",
@@ -17,7 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return publicRoutes.map((route) => ({
     url: `${baseUrl}${route}`,
-    changeFrequency: route === "" ? "daily" : "weekly",
-    priority: route === "" ? 1 : route === "/about" ? 0.9 : 0.7,
+    changeFrequency: route === "" ? "daily" : "monthly",
+    priority: route === "" ? 1 : ["/about", "/privacy", "/terms", "/contact"].includes(route) ? 0.8 : 0.6,
   }));
 }
