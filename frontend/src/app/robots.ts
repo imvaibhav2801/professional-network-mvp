@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const siteUrl = "https://crosslore-git-main-heeben.vercel.app";
+const siteUrl = "https://crosslore.vercel.app";
 
 export default function robots(): MetadataRoute.Robots {
   return {
