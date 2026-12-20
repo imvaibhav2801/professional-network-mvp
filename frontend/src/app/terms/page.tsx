@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Terms of Use | Crosslore",
   description: "Terms and community expectations for using Crosslore.",
-  alternates: { canonical: "https://crosslore-git-main-heeben.vercel.app/terms" },
+  alternates: { canonical: "https://crosslore.vercel.app/terms" },
 };
 
 export default function Terms() {
