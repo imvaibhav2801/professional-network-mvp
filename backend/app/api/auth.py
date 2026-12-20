@@ -12,6 +12,7 @@ from app.schemas.auth import LoginInput, RegisterInput, TokenOutput, UserOutput
 from app.services.email import send_email
 from app.services.extras import issue_token
 from app.services.reputation import award_points
+from app.api.security import issue_session
 
 log = logging.getLogger("crosslore.auth")
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -40,7 +41,9 @@ def register(payload: RegisterInput, request: Request, db: Session = Depends(get
     send_verification_email(db, user)
     db.commit()
     db.refresh(user)
-    return TokenOutput(access_token=create_access_token(str(user.id)))
+    token = issue_session(db, user.id, request)
+    db.commit()
+    return TokenOutput(access_token=token)
 
 @router.post("/login", response_model=TokenOutput)
 def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
