@@ -17,6 +17,12 @@ export default function MessagesPage() {
   const [me, setMe] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const timer = useRef<number | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   const loadConvos = useCallback(async () => {
@@ -64,7 +70,7 @@ export default function MessagesPage() {
     setSending(false);
   }
 
-  const current = convos.find((c) => c.user_id === target) || (extra && extra.user_id === target ? extra : null);
+  async function sendVoice(blob: Blob) {\n    if (!target || sending) return;\n    if (blob.size > 1_200_000) { setError("Voice notes must be under 1.2 MB. Please record a shorter note."); return; }\n    const mime = blob.type.toLowerCase().startsWith("audio/ogg") ? "audio/ogg" : blob.type.toLowerCase().startsWith("audio/mp4") ? "audio/mp4" : "audio/webm";\n    const reader = new FileReader();\n    reader.onload = async () => {\n      const encoded = String(reader.result || "").split(",")[1];\n      if (!encoded) { setError("Could not read this voice note."); return; }\n      setSending(true);\n      try {\n        const body = `crosslore-audio:${mime};base64,${encoded}`;\n        const d = await api<Message>(`/messages/${target}`, { method: "POST", body: { body } });\n        setItems((v) => [...v, { id: d.id, sender_id: me ?? -1, body: d.body, created_at: d.created_at }]);\n        setError(""); loadConvos();\n      } catch (err) { setError(err instanceof Error ? err.message : "Could not send voice note."); }\n      finally { setSending(false); }\n    };\n    reader.readAsDataURL(blob);\n  }\n\n  function startRecording() {\n    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError("Voice recording is not supported in this browser."); return; }\n    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {\n      const preferred = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));\n      const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);\n      chunks.current = []; recorder.current = rec;\n      rec.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };\n      rec.onstop = () => { stream.getTracks().forEach((track) => track.stop()); if (timer.current) window.clearInterval(timer.current); setRecording(false); setRecordingTime(0); const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" }); if (blob.size) void sendVoice(blob); };\n      rec.start(); setRecording(true); setRecordingTime(0);\n      timer.current = window.setInterval(() => setRecordingTime((v) => v + 1), 1000);\n    }).catch(() => setError("Allow microphone access to record a voice note."));\n  }\n\n  function stopRecording() { if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop(); }\n\n  const current = convos.find((c) => c.user_id === target) || (extra && extra.user_id === target ? extra : null);
   const list = extra && !convos.some((c) => c.user_id === extra.user_id) ? [extra, ...convos] : convos;
 
   return (
@@ -91,7 +97,7 @@ export default function MessagesPage() {
                 <div className="min-w-0">{current?.profile_id ? <a href={`/profile/${current.profile_id}`} className="block truncate text-sm font-semibold hover:underline">{current.display_name}</a> : <b className="text-sm">{current?.display_name || "Crosslore member"}</b>}<span className="block truncate text-xs text-muted">{current?.headline}</span></div>
               </div>
               <div className="flex-1 space-y-2 overflow-y-auto p-4" aria-live="polite">
-                {items.map((m) => <div key={m.id} className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm ${m.sender_id === me ? "ml-auto bg-ink text-base" : "bg-surface-2 text-soft"}`}>{m.body}<div className="mt-1 text-[10px] opacity-60">{new Date(m.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</div></div>)}
+                {items.map((m) => <div key={m.id} className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm ${m.sender_id === me ? "ml-auto bg-ink text-base" : "bg-surface-2 text-soft"}`}>{m.body.startsWith("crosslore-audio:") ? (() => { const match = m.body.match(/^crosslore-audio:(audio\\/[a-z0-9.+-]+);base64,(.+)$/); return match ? <audio controls preload="metadata" className="max-w-full" src={`data:${match[1]};base64,${match[2]}`} aria-label="Voice note" /> : <span>Voice note unavailable</span>; })() : m.body}<div className="mt-1 text-[10px] opacity-60">{new Date(m.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</div></div>)}
                 {!items.length && <p className="text-sm text-muted">Say hello. A short note about why you are reaching out gets the best replies.</p>}
                 <div ref={end} />
               </div>
