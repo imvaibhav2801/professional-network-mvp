@@ -258,3 +258,23 @@ img{max-width:100%}
 .cl-topbar nav button[aria-expanded="true"]{background:transparent!important;color:#050505!important;border-color:#050505!important;box-shadow:none!important}
 .cl-topbar nav a:hover,.cl-topbar nav button:hover{background:rgba(0,0,0,.03)}
 .cl-topbar input{background:#f6f6d8}
+
+
+/* User-selectable appearance and accessibility preferences. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-base:#101522; --color-surface:#171f30; --color-surface-2:#202b40;
+  --color-chip:#26334c; --color-line:#34415a; --color-ink:#edf2ff;
+  --color-soft:#bac6dd; --color-muted:#91a0bc; --color-accent:#8794ff;
+  --color-accent-ink:#aab3ff;
+}
+:root[data-theme="dark"] body::before { opacity:.22; }
+:root[data-theme="dark"] .cl-topbar,:root[data-theme="dark"] .cl-page-header { background:rgba(23,31,48,.9)!important; }
+:root[data-theme="dark"] .cl-mobile-nav { background:rgba(23,31,48,.96)!important; }
+:root[data-theme="dark"] .cl-logo { color:#edf2ff; }
+:root[data-theme="dark"] select option { background:#171f30; color:#edf2ff; }
+:root[data-compact="true"] main { --compact-space:.75rem; }
+:root[data-compact="true"] .cl-card { padding:1rem; }
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
