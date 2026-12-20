@@ -149,8 +149,8 @@ def my_discovery_location(user: User = Depends(get_current_user), db: Session = 
 def update_discovery_location(payload: NearbyLocationPayload, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
     if not profile: raise HTTPException(404, "Complete your profile before enabling nearby discovery.")
-    profile.latitude = payload.latitude if payload.share_location else None
-    profile.longitude = payload.longitude if payload.share_location else None
+    profile.latitude = round(payload.latitude, 3) if payload.share_location else None
+    profile.longitude = round(payload.longitude, 3) if payload.share_location else None
     profile.nearby_discovery_enabled = payload.share_location
     db.commit()
     return {"nearby_discovery_enabled": bool(profile.nearby_discovery_enabled), "message": "Nearby discovery preference updated."}
