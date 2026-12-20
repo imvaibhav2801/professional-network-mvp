@@ -115,7 +115,10 @@ export default function Home(){
     <a href="/about" className="mt-1 font-semibold text-accent-ink hover:underline">About the founder ↗</a>
    </div>
   </div>
-  <div className="mx-auto mt-9 max-w-[1386px] border-t border-line pt-5 text-xs text-muted">© 2026 Crosslore. Different worlds. Shared possibilities.</div>
+  <div className="mx-auto mt-9 flex max-w-[1386px] flex-col gap-4 border-t border-line pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+   <p>© 2026 Crosslore. Different worlds. Shared possibilities.</p>
+   <nav aria-label="Legal and support links" className="flex flex-wrap gap-x-5 gap-y-2"><a href="/about" className="hover:text-ink">About</a><a href="/contact" className="hover:text-ink">Contact</a><a href="/privacy" className="hover:text-ink">Privacy Policy</a><a href="/terms" className="hover:text-ink">Terms of Use</a></nav>
+  </div>
  </footer>
  <div className="cl-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-line bg-surface px-0.5 py-2 lg:hidden">{[["Feed","home"],["Discover","search"],["Learn","book"],["Opportunities","arrow"],["Messages","mail"],["Groups","grid"],["Calls & meetings","video"]].map(([n,i])=><button key={n} onClick={()=>setSection(n)} className={`flex flex-col items-center gap-1 text-[10px] ${section===n?"font-bold text-accent-ink":"text-muted"}`}><Icon name={i} size={20}/>{n==="Calls & meetings"?"Calls":n}</button>)}</div>
  </main>
