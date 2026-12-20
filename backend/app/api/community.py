@@ -141,7 +141,21 @@ def send_message(other_user_id: int, payload: dict = Body(...), user: User = Dep
     blocked = db.scalar(select(Block).where(((Block.blocker_id == other_user_id) & (Block.blocked_id == user.id)) | ((Block.blocker_id == user.id) & (Block.blocked_id == other_user_id))))
     if blocked: raise HTTPException(403, "Messaging is unavailable for this user")
     body = str(payload.get("body", "")).strip()
-    if not body or len(body) > 4000: raise HTTPException(422, "Message must contain 1–4000 characters")
+    # Voice notes are stored as compact data URLs in the existing message body,
+    # avoiding a schema migration while keeping strict size/type validation.
+    if body.startswith("crosslore-audio:"):
+        import base64, binascii, re
+        match = re.fullmatch(r"crosslore-audio:(audio/webm|audio/ogg|audio/mp4|audio/mpeg);base64,([A-Za-z0-9+/=]+)", body)
+        if not match:
+            raise HTTPException(422, "Unsupported voice note format")
+        try:
+            audio_bytes = base64.b64decode(match.group(2), validate=True)
+        except binascii.Error:
+            raise HTTPException(422, "Voice note could not be read")
+        if not audio_bytes or len(audio_bytes) > 1_200_000:
+            raise HTTPException(413, "Voice notes must be under 1.2 MB")
+    elif not body or len(body) > 4000:
+        raise HTTPException(422, "Message must contain 1–4000 characters")
     item = Message(sender_id=user.id, receiver_id=other_user_id, body=body)
     db.add(item); notify(db, other_user_id, "message", "You received a new message.")
     award_points(db, user.id, f"conversation:first:{min(user.id, other_user_id)}:{max(user.id, other_user_id)}", 5, "Started a professional conversation")
