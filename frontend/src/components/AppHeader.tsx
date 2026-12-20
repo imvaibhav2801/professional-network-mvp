@@ -15,7 +15,7 @@ const links:{href:string;label:string;icon:string;badge?:keyof Unread}[]=[
  {href:"/learn",label:"Learn",icon:"book"},
  {href:"/messages",label:"Messaging",icon:"mail",badge:"messages"},
 ];
-const moreLinks:[string,string,string][]=[["Discover","/discover","search"],["Hire a pro","/gigs","briefcase"],["Opportunities","/opportunities","award"],["Connect (AI)","/connect","sparkles"],["Events & projects","/hub","calendar"],["Collaborate","/collaboration","share"],["Ecosystem","/ecosystem","users"],["Agencies","/agencies","briefcase"],["Institutions","/institutions","grid"],["Resume builder","/resume","edit"],["Career Navigator","/career-assistant","sparkles"],["Profile analytics","/analytics","eye"],["Crosslore news","/news","bell"],["Trust & verification","/trust","check"],["Saved items","/saved","bookmark"]];
+const moreLinks:[string,string,string][]=[["Discover","/discover","search"],["Hire a pro","/gigs","briefcase"],["Opportunities","/opportunities","award"],["Connect (AI)","/connect","sparkles"],["Events & projects","/hub","calendar"],["Collaborate","/collaboration","share"],["Ecosystem","/ecosystem","users"],["Agencies","/agencies","briefcase"],["Institutions","/institutions","grid"],["Resume builder","/resume","edit"],["Career Navigator","/career-assistant","sparkles"],["Profile analytics","/analytics","eye"],["Crosslore news","/news","bell"],["Trust & verification","/trust","check"],["Saved items","/saved","bookmark"],["Plans & pricing","/pricing","sparkles"]];
 const tabCls=(on:boolean)=>`relative flex h-[62px] min-w-[60px] flex-col items-center justify-center gap-0.5 border-b-2 px-2.5 text-[11px] font-medium transition-colors ${on?"border-ink text-ink":"border-transparent text-soft hover:text-ink"}`;
 const menuCls="absolute right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-xl";
 const API=(process.env.NEXT_PUBLIC_API_URL||"https://professional-network-mvp.onrender.com").replace(/\/$/,"");
@@ -67,7 +67,7 @@ export default function AppHeader({active}:{active?:string}){
      <div className="relative flex"><button type="button" aria-haspopup="menu" aria-expanded={menu==="more"} onClick={()=>setMenu(m=>m==="more"?"":"more")} className={tabCls(menu==="more")}><Icon name="grid" size={22}/><span className="hidden md:block">More ▾</span></button>
       {menu==="more"&&<div role="menu" className={menuCls+" w-[min(92vw,420px)] p-2"}><div className="grid grid-cols-2 gap-1">{moreLinks.map(([l,h,ic])=><a key={h} role="menuitem" href={h} className="flex items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-[13px] font-medium text-soft hover:border-line hover:bg-surface-2 hover:text-ink"><Icon name={ic} size={16}/>{l}</a>)}</div></div>}</div>
     </div>}
-    {!signedIn&&<a href="/login" className="my-auto ml-2 rounded-full bg-accent-grad px-5 py-2 text-sm font-semibold text-white">Sign in</a>}
+    {!signedIn&&<><a href="/pricing" className="my-auto ml-2 rounded-full px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-2">Pricing</a><a href="/login" className="my-auto ml-1 rounded-full bg-accent-grad px-5 py-2 text-sm font-semibold text-white">Sign in</a></>}
    </nav>
   </div>
   </header>
