@@ -16,7 +16,7 @@ export default function EngagePage(){
  const [swap,setSwap]=useState({offering:"",seeking:"",details:""});
  const [mentor,setMentor]=useState({mentor_id:"",topic:"",message:"",proposed_at:"",duration_minutes:30});
  const [digestPreview,setDigestPreview]=useState<any>(null),[mentors,setMentors]=useState<any[]>([]),[mentorQuery,setMentorQuery]=useState("");
- async function load(){if(!token())return;try{const [s,r,w,m,d]=await Promise.all([api("/saved-searches"),api("/rooms"),api("/skill-swaps"),api("/mentor-sessions"),api("/digest"),api("/mentors")]);setSaved(s);setRooms(r);setSwaps(w);setSessions(m);setDigest(d);setMentors(arguments[5]);}catch(e){setNotice(e instanceof Error?e.message:"Could not load workspace.");}}
+ async function load(){if(!token())return;try{const [s,r,w,m,d,md]=await Promise.all([api("/saved-searches"),api("/rooms"),api("/skill-swaps"),api("/mentor-sessions"),api("/digest"),api("/mentors")]);setSaved(s);setRooms(r);setSwaps(w);setSessions(m);setDigest(d);setMentors(md);}catch(e){setNotice(e instanceof Error?e.message:"Could not load workspace.");}}
  useEffect(()=>{load();},[]);
  async function act(fn:()=>Promise<any>,msg:string){setBusy(true);setNotice("");try{await fn();setNotice(msg);await load();}catch(e){setNotice(e instanceof Error?e.message:"Something went wrong.");}finally{setBusy(false);}}
  const tabs=["Saved searches","Collaboration rooms","Mentor sessions","Skill swaps","Email digest"];
