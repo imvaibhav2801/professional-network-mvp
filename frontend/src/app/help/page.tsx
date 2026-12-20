@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://crosslore.vercel.app/help" },
 };
 
-export default function Help() {export default function Help() {
+export default function Help() {
   return (
     <InfoPage title="Help">
       <h2>How do I connect with someone?</h2>
