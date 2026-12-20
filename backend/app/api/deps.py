@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import jwt
 from app.db import get_db
-from app.models import User
+from app.models import SecuritySession, User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/login")
 
@@ -19,6 +19,11 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     user = db.get(User, user_id)
     if not user or not user.is_active:
         raise unauthorized
+    session_id = payload.get("jti")
+    if session_id:
+        session = db.get(SecuritySession, session_id)
+        if not session or session.user_id != user_id or session.revoked_at is not None:
+            raise unauthorized
     return user
 
 
@@ -38,4 +43,9 @@ def get_optional_user(
     except (InvalidTokenError, ValueError, TypeError):
         return None
     user = db.get(User, user_id)
+    session_id = payload.get("jti")
+    if session_id:
+        session = db.get(SecuritySession, session_id)
+        if not session or session.user_id != user_id or session.revoked_at is not None:
+            return None
     return user if user and user.is_active else None
