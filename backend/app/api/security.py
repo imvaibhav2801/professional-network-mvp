@@ -56,3 +56,9 @@ def revoke_other_sessions(request: Request, user: User = Depends(get_current_use
             count += 1
     db.commit()
     return {"status": "revoked", "count": count}
+
+
+@router.get("/activity")
+def security_activity(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(SecuritySession).where(SecuritySession.user_id == user.id).order_by(SecuritySession.created_at.desc()).limit(30)).all()
+    return [{"id": r.id, "device": r.user_agent, "ip_address": r.ip_address, "created_at": r.created_at.isoformat(), "revoked_at": r.revoked_at.isoformat() if r.revoked_at else None, "status": "revoked" if r.revoked_at else "active"} for r in rows]
