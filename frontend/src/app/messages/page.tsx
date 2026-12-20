@@ -101,9 +101,15 @@ export default function MessagesPage() {
                 {!items.length && <p className="text-sm text-muted">Say hello. A short note about why you are reaching out gets the best replies.</p>}
                 <div ref={end} />
               </div>
-              <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
-                <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} aria-label="Message" placeholder="Write a message" className="flex-1 rounded-xl bg-surface-2 px-4 py-2.5 text-sm outline-none" />
-                <button disabled={sending || !draft.trim()} className="rounded-xl bg-accent-grad px-5 text-sm font-semibold text-white disabled:opacity-40">Send</button>
+              <form onSubmit={send} className="border-t border-line p-3">
+                {recording && <div className="mb-2 flex items-center justify-between rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700"><span>● Recording voice note · {Math.floor(recordingTime / 60)}:{String(recordingTime % 60).padStart(2, "0")}</span><button type="button" onClick={stopRecording} className="font-semibold">Stop & send</button></div>}
+                {showEmoji && <div className="mb-2 flex flex-wrap gap-1 rounded-xl bg-surface-2 p-2">{["😀","😂","👏","🙌","🔥","❤️","👍","🙏","🎉","💡","🤝","🚀"].map((emoji) => <button key={emoji} type="button" onClick={() => { setDraft((v) => v + emoji); setShowEmoji(false); }} className="rounded-lg p-2 text-xl hover:bg-surface">{emoji}</button>)}</div>}
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setShowEmoji((v) => !v)} aria-label="Add emoji" title="Add emoji" className="rounded-xl bg-surface-2 px-3 py-2.5 text-lg">☺</button>
+                  <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} aria-label="Message" placeholder="Write a message" className="min-w-0 flex-1 rounded-xl bg-surface-2 px-4 py-2.5 text-sm outline-none" />
+                  <button type="button" disabled={sending || recording} onClick={startRecording} aria-label="Record voice note" title="Record voice note" className="rounded-xl bg-surface-2 px-3 py-2.5 text-lg disabled:opacity-40">🎙</button>
+                  <button disabled={sending || !draft.trim() || recording} className="rounded-xl bg-accent-grad px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Send</button>
+                </div>
               </form></> : <div className="m-auto p-8 text-center text-sm text-muted">Select a conversation to read it.</div>}
           </section>
         </div>
