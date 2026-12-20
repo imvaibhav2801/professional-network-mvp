@@ -48,6 +48,7 @@ export default function SettingsPage() {
   const [compact, setCompact] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [mediaAutoplay, setMediaAutoplay] = useState(true);
+  const [sessions, setSessions] = useState<{id:string;device:string;ip_address:string;created_at:string;last_seen_at:string;is_current:boolean}[]>([]);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -70,8 +71,8 @@ export default function SettingsPage() {
   const load = useCallback(async () => {
     if (!getToken()) { setErr("Sign in to manage your settings."); return; }
     try {
-      const [st, me, a, b] = await Promise.all([api<Settings>("/account/settings"), api<any>("/profiles/me"), api<any>("/auth/status"), api<any[]>("/safety/blocks")]);
-      setS(st); setProfileId(me.id); setName(me.display_name || ""); setStatus(a); setBlocks(b);
+      const [st, me, a, b, activeSessions] = await Promise.all([api<Settings>("/account/settings"), api<any>("/profiles/me"), api<any>("/auth/status"), api<any[]>("/safety/blocks"), api<any[]>("/security/sessions")]);
+      setS(st); setProfileId(me.id); setName(me.display_name || ""); setStatus(a); setBlocks(b); setSessions(activeSessions);
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not load settings."); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -90,6 +91,15 @@ export default function SettingsPage() {
   async function changePw(e: React.FormEvent) {
     e.preventDefault(); setErr("");
     try { await api("/account/password", { method: "POST", body: pw }); setPw({ current_password: "", new_password: "" }); setMsg("Password changed."); } catch (x) { setErr(x instanceof Error ? x.message : "Could not change password."); }
+  }
+
+  async function revokeSession(id: string) {
+    try { await api(`/security/sessions/${id}`, { method: "DELETE" }); setSessions((v) => v.filter((x) => x.id !== id)); setMsg("Session signed out."); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not revoke session."); }
+  }
+  async function revokeOthers() {
+    try { const result = await api<{count:number}>("/security/sessions/revoke-others", { method: "POST" }); setSessions((v) => v.filter((x) => x.is_current)); setMsg(`Signed out of ${result.count} other session(s).`); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not revoke other sessions."); }
   }
   async function verify() { try { await api("/auth/verify/request", { method: "POST" }); setMsg("Confirmation email sent. Check your inbox."); } catch (e) { setErr(e instanceof Error ? e.message : "Could not send."); } }
   async function unblock(id: number) { try { await api(`/safety/block/${id}`, { method: "DELETE" }); setBlocks((v) => v.filter((b) => b.user_id !== id)); } catch (e) { setErr(e instanceof Error ? e.message : "Could not unblock."); } }
@@ -160,6 +170,14 @@ export default function SettingsPage() {
             <input type="password" autoComplete="new-password" required minLength={8} value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} aria-label="New password" placeholder="New password (8+ characters)" className={input} />
             <button className="rounded-lg bg-accent-grad px-4 py-2 text-xs font-semibold text-white">Change password</button>
           </form>
+        </Card>}
+
+        {s && <Card title="Security centre">
+          <p className="text-xs text-muted">Review devices currently signed in to your Crosslore account. Signing out a device revokes its session immediately.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">{sessions.length} active session{sessions.length===1?"":"s"}</span><button onClick={revokeOthers} disabled={!sessions.some((x)=>!x.is_current)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-40">Sign out all other devices</button></div>
+          <div className="space-y-2">{sessions.map((x)=><div key={x.id} className="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-semibold">{x.device || "Unknown device"} {x.is_current && <span className="ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px]">This device</span>}</p><p className="text-xs text-muted">IP {x.ip_address || "Unavailable"} · Signed in {new Date(x.created_at).toLocaleString()}</p><p className="text-xs text-muted">Last active {new Date(x.last_seen_at).toLocaleString()}</p></div>{!x.is_current && <button onClick={()=>revokeSession(x.id)} className="self-start rounded-lg border border-line px-3 py-2 text-xs font-semibold">Sign out</button>}</div>)}
+          {!sessions.length && <p className="text-sm text-muted">No managed sessions found. Sign in again to register this device.</p>}</div>
+          <p className="text-xs text-muted">Two-step verification is not enabled yet. We should add it with verified email or authenticator-app setup before presenting it as an active security feature.</p>
         </Card>}
         {s && <Card title="Blocked people">
           {blocks.map((b) => <div key={b.user_id} className="flex items-center justify-between text-sm">{b.display_name}<button onClick={() => unblock(b.user_id)} className="rounded-lg border border-line px-3 py-1.5 text-xs">Unblock</button></div>)}
