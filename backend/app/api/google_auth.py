@@ -12,6 +12,7 @@ from app.core.security import create_access_token, hash_password
 from app.db import get_db
 from app.models import EmailToken, Profile, ProfileMeta, User
 from app.schemas.auth import TokenOutput
+from app.api.security import issue_session
 
 log = logging.getLogger("crosslore.google")
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -58,5 +59,6 @@ def google_login(payload: GoogleInput, request: Request, db: Session = Depends(g
     if not already:
         now = datetime.now(timezone.utc)
         db.add(EmailToken(user_id=user.id, kind="verify", token_hash="google:" + secrets.token_hex(16), expires_at=now, used_at=now))
+    token = issue_session(db, user.id, request)
     db.commit()
-    return TokenOutput(access_token=create_access_token(str(user.id)))
+    return TokenOutput(access_token=token)
