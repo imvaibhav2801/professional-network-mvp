@@ -7,7 +7,7 @@ An industry-neutral professional networking and collaboration platform focused o
 - Backend: FastAPI, SQLAlchemy 2, Pydantic
 - Database: PostgreSQL in production; SQLite for local development
 - Authentication: email/password with Argon2 password hashing and signed JWT access tokens
-- AI matching: planned next milestone; not yet enabled
+- AI: Gemini-powered profile matching, profile review, career planning and personalised Growth Compass recommendations (with transparent profile-based fallback)
 
 ## Repository
 - `frontend/` — Next.js web application
@@ -67,7 +67,7 @@ Send authenticated requests with `Authorization: Bearer <access_token>`.
 - Profile editing and basic profile discovery are implemented.
 - Connection requests can be sent, listed, accepted and declined.
 - Frontend interactions are still preview-only until the API is connected.
-- AI recommendations, messaging, email verification, password reset, rate limiting and database migrations remain future milestones.
+- AI endpoints include profile-aware growth recommendations matched against current events and opportunity listings; configure `GEMINI_API_KEY` on the backend for generative output. Without it, transparent profile-based suggestions remain available.
 
 ## Deployment notes
 Deploy the backend as a separate Render web service using `backend/` as the root directory. Build/install command: `pip install -r requirements.txt`. Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Attach a managed PostgreSQL database and configure the environment variables above. Deploy the frontend separately on Vercel with `frontend/` as its root directory.
