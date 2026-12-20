@@ -44,7 +44,28 @@ export default function SettingsPage() {
   const [photoKey, setPhotoKey] = useState(0);
   const [pw, setPw] = useState({ current_password: "", new_password: "" });
   const [del, setDel] = useState({ password: "", confirm: "", open: false });
+  const [appearance, setAppearance] = useState<"light" | "dark" | "system">("system");
+  const [compact, setCompact] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [mediaAutoplay, setMediaAutoplay] = useState(true);
   const file = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("crosslore_preferences") || "{}");
+      if (["light", "dark", "system"].includes(saved.appearance)) setAppearance(saved.appearance);
+      setCompact(!!saved.compact); setReducedMotion(!!saved.reducedMotion);
+      setMediaAutoplay(saved.mediaAutoplay !== false);
+    } catch { /* use defaults */ }
+  }, []);
+  useEffect(() => {
+    const prefs = { appearance, compact, reducedMotion, mediaAutoplay };
+    try { localStorage.setItem("crosslore_preferences", JSON.stringify(prefs)); } catch { /* storage may be unavailable */ }
+    const dark = appearance === "dark" || (appearance === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.documentElement.dataset.compact = compact ? "true" : "false";
+    document.documentElement.dataset.reducedMotion = reducedMotion ? "true" : "false";
+  }, [appearance, compact, reducedMotion, mediaAutoplay]);
 
   const load = useCallback(async () => {
     if (!getToken()) { setErr("Sign in to manage your settings."); return; }
@@ -97,6 +118,15 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         {err && <p role="alert" className="rounded-lg border border-line bg-surface-2 p-3 text-sm">{err}</p>}
         {msg && !err && <p role="status" className="rounded-lg border border-line bg-surface-2 p-3 text-sm">{msg}</p>}
+        <Card title="Appearance">
+          <p className="text-xs text-muted">Choose how Crosslore looks on this device. Your preference is saved locally.</p>
+          <div className="grid grid-cols-3 gap-2">{(["light", "dark", "system"] as const).map((v) => <button key={v} onClick={() => setAppearance(v)} aria-pressed={appearance === v} className={`rounded-xl border px-3 py-3 text-sm font-semibold capitalize ${appearance === v ? "border-ink bg-ink text-white" : "border-line bg-surface"}`}>{v}</button>)}</div>
+        </Card>
+        <Card title="Accessibility & experience">
+          <Toggle label="Compact layout" hint="Reduce spacing to fit more content on screen." value={compact} onChange={setCompact} />
+          <Toggle label="Reduce animations" hint="Limit non-essential motion and transitions." value={reducedMotion} onChange={setReducedMotion} />
+          <Toggle label="Autoplay videos" hint="Allow videos in the feed to start automatically where supported." value={mediaAutoplay} onChange={setMediaAutoplay} />
+        </Card>
         {s && <>
           <Card title="Profile photo">
             <div className="flex items-center gap-4">
