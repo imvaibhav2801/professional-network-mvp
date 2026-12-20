@@ -49,6 +49,7 @@ export default function SettingsPage() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [mediaAutoplay, setMediaAutoplay] = useState(true);
   const [sessions, setSessions] = useState<{id:string;device:string;ip_address:string;created_at:string;last_seen_at:string;is_current:boolean}[]>([]);
+  const [securityActivity, setSecurityActivity] = useState<{id:string;device:string;ip_address:string;created_at:string;revoked_at:string|null;status:string}[]>([]);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,8 +72,8 @@ export default function SettingsPage() {
   const load = useCallback(async () => {
     if (!getToken()) { setErr("Sign in to manage your settings."); return; }
     try {
-      const [st, me, a, b, activeSessions] = await Promise.all([api<Settings>("/account/settings"), api<any>("/profiles/me"), api<any>("/auth/status"), api<any[]>("/safety/blocks"), api<any[]>("/security/sessions")]);
-      setS(st); setProfileId(me.id); setName(me.display_name || ""); setStatus(a); setBlocks(b); setSessions(activeSessions);
+      const [st, me, a, b, activeSessions, activity] = await Promise.all([api<Settings>("/account/settings"), api<any>("/profiles/me"), api<any>("/auth/status"), api<any[]>("/safety/blocks"), api<any[]>("/security/sessions"), api<any[]>("/security/activity")]);
+      setS(st); setProfileId(me.id); setName(me.display_name || ""); setStatus(a); setBlocks(b); setSessions(activeSessions); setSecurityActivity(activity);
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not load settings."); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -177,7 +178,8 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">{sessions.length} active session{sessions.length===1?"":"s"}</span><button onClick={revokeOthers} disabled={!sessions.some((x)=>!x.is_current)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-40">Sign out all other devices</button></div>
           <div className="space-y-2">{sessions.map((x)=><div key={x.id} className="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-semibold">{x.device || "Unknown device"} {x.is_current && <span className="ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px]">This device</span>}</p><p className="text-xs text-muted">IP {x.ip_address || "Unavailable"} · Signed in {new Date(x.created_at).toLocaleString()}</p><p className="text-xs text-muted">Last active {new Date(x.last_seen_at).toLocaleString()}</p></div>{!x.is_current && <button onClick={()=>revokeSession(x.id)} className="self-start rounded-lg border border-line px-3 py-2 text-xs font-semibold">Sign out</button>}</div>)}
           {!sessions.length && <p className="text-sm text-muted">No managed sessions found. Sign in again to register this device.</p>}</div>
-          <p className="text-xs text-muted">Two-step verification is not enabled yet. We should add it with verified email or authenticator-app setup before presenting it as an active security feature.</p>
+          <div className="border-t border-line pt-3"><h3 className="text-sm font-semibold">Recent sign-in history</h3><div className="mt-2 space-y-2">{securityActivity.slice(0,8).map((x)=><div key={x.id} className="flex items-center justify-between gap-3 text-xs"><div className="min-w-0"><p className="truncate font-medium">{x.device}</p><p className="text-muted">{x.ip_address || "IP unavailable"} · {new Date(x.created_at).toLocaleString()}</p></div><span className={x.status==="active"?"text-emerald-700":"text-muted"}>{x.status==="active"?"Active":"Signed out"}</span></div>)}{!securityActivity.length && <p className="text-xs text-muted">No sign-in history yet.</p>}</div></div>
+          <p className="text-xs text-muted">Two-step verification is not enabled yet. It should be added with a verified email or authenticator app before being presented as active.</p>
         </Card>}
         {s && <Card title="Blocked people">
           {blocks.map((b) => <div key={b.user_id} className="flex items-center justify-between text-sm">{b.display_name}<button onClick={() => unblock(b.user_id)} className="rounded-lg border border-line px-3 py-1.5 text-xs">Unblock</button></div>)}
