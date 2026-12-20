@@ -328,3 +328,109 @@ async def career_plan(payload: CareerPlanRequest, user: User = Depends(get_curre
         "profile_skills_considered": skills,
         "disclaimer": "This is a planning aid, not a guarantee or a substitute for advice from people working in the field."
     }
+
+
+class GrowthRequest(BaseModel):
+    refresh_context: bool = True
+
+@router.post("/growth-recommendations")
+async def growth_recommendations(payload: GrowthRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Generate profile-aware skill actions and match them to currently listed Crosslore opportunities."""
+    from app.models import Event, Opportunity
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    if not profile:
+        raise HTTPException(400, "Complete your profile first.")
+    person = unpack(profile)
+    events = db.scalars(select(Event).order_by(Event.created_at.desc()).limit(100)).all()
+    opportunities = db.scalars(select(Opportunity).order_by(Opportunity.created_at.desc()).limit(100)).all()
+    event_rows = [
+        {"id": row.id, "title": row.title, "description": row.description[:900],
+         "topic": row.topic, "location": row.location, "starts_at": row.starts_at}
+        for row in events
+    ]
+    opportunity_rows = [
+        {"id": row.id, "title": row.title, "category": row.category,
+         "type": row.opportunity_type, "organizer": row.organizer,
+         "description": row.description[:900], "eligibility": row.eligibility[:500],
+         "location": row.location, "deadline": row.deadline, "apply_url": row.apply_url,
+         "verified": row.is_verified}
+        for row in opportunities
+    ]
+    prompt = (
+        "You are Crosslore's personal growth coach. Use the member profile and ONLY the supplied live Crosslore "
+        "events/opportunities. Give practical, inclusive skill-building advice across any profession or interest. "
+        "Do not invent courses, events, deadlines, credentials or URLs. Do not claim a skill is weak without evidence; "
+        "frame gaps as possible next steps. Return JSON with keys: summary (string), skill_actions (array of 4 objects "
+        "{skill, current_signal, next_step, practice_task, timeframe, priority}), interest_paths (array of 3 objects "
+        "{interest, exploration, proof_of_progress}), event_matches (array of objects {id, reason}), "
+        "opportunity_matches (array of objects {id, reason}), weekly_focus (string). "
+        "Match only clearly relevant listed items; use their numeric IDs exactly. Profile: " +
+        json.dumps(person, ensure_ascii=False) + ". Listed events: " +
+        json.dumps(event_rows, ensure_ascii=False) + ". Listed opportunities and competitions: " +
+        json.dumps(opportunity_rows, ensure_ascii=False)
+    )
+    result = await gemini_json(prompt)
+    event_ids = {row["id"] for row in event_rows}
+    opportunity_ids = {row["id"] for row in opportunity_rows}
+    if isinstance(result, dict) and all(key in result for key in ("summary", "skill_actions", "interest_paths", "event_matches", "opportunity_matches", "weekly_focus")):
+        result["event_matches"] = [
+            {**match, "event": next((row for row in event_rows if row["id"] == match.get("id")), None)}
+            for match in result.get("event_matches", []) if isinstance(match, dict) and match.get("id") in event_ids
+        ]
+        result["opportunity_matches"] = [
+            {**match, "opportunity": next((row for row in opportunity_rows if row["id"] == match.get("id")), None)}
+            for match in result.get("opportunity_matches", []) if isinstance(match, dict) and match.get("id") in opportunity_ids
+        ]
+        result["mode"] = "gemini-ai"
+        result["profile_context"] = {"skills": person["skills"], "interests": person["interests"]}
+        return result
+
+    topics = [str(x).strip() for x in person["skills"] + person["interests"] if str(x).strip()]
+    actions = []
+    for topic in topics[:4]:
+        actions.append({
+            "skill": topic,
+            "current_signal": "You listed this in your Crosslore profile.",
+            "next_step": f"Choose one specific sub-skill within {topic} and define a small outcome you can demonstrate.",
+            "practice_task": f"Create a short practical exercise or mini-project that applies {topic} to a real problem; document your decisions.",
+            "timeframe": "This week",
+            "priority": "High" if len(actions) < 2 else "Medium"
+        })
+    if not actions:
+        actions = [{
+            "skill": "Profile foundations",
+            "current_signal": "Your profile does not yet list specific skills or interests.",
+            "next_step": "Add 3-5 skills you can demonstrate and 2-3 interests you want to explore.",
+            "practice_task": "For each skill, add one example of where you used it or what you have built.",
+            "timeframe": "Today",
+            "priority": "High"
+        }]
+    def relevance(row, words):
+        haystack = " ".join(str(v) for v in row.values() if isinstance(v, (str, int))).lower()
+        hits = [w for w in words if w.lower() in haystack]
+        return hits
+    event_matches = []
+    for row in event_rows:
+        hits = relevance(row, topics)
+        if hits:
+            event_matches.append({"event": row, "reason": "Related to your listed interests: " + ", ".join(hits[:3])})
+    opportunity_matches = []
+    for row in opportunity_rows:
+        hits = relevance(row, topics)
+        if hits:
+            opportunity_matches.append({"opportunity": row, "reason": "Related to your listed skills or interests: " + ", ".join(hits[:3])})
+    return {
+        "mode": "profile-based-fallback",
+        "summary": "These suggestions are based on the skills and interests currently saved on your profile. Add more detail to make future recommendations more precise.",
+        "skill_actions": actions,
+        "interest_paths": [
+            {"interest": topic, "exploration": f"Explore one beginner-to-intermediate challenge in {topic}, then ask someone experienced for feedback.", "proof_of_progress": "A finished exercise, project note or public portfolio entry."}
+            for topic in topics[:3]
+        ] or [{"interest": "Your next area of interest", "exploration": "Add interests to your profile so Crosslore can suggest relevant learning paths.", "proof_of_progress": "A short goal and one completed experiment."}],
+        "event_matches": event_matches[:8],
+        "opportunity_matches": opportunity_matches[:8],
+        "weekly_focus": "Pick one skill, complete one small practical exercise and review the currently listed opportunities again.",
+        "profile_context": {"skills": person["skills"], "interests": person["interests"]},
+        "message": "Add GEMINI_API_KEY to the backend environment to enable generative recommendations. Profile-based matching is active meanwhile."
+    }
+}
