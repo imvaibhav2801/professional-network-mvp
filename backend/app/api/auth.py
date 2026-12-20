@@ -52,7 +52,9 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == email))
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
-    return TokenOutput(access_token=create_access_token(str(user.id)))
+    token = issue_session(db, user.id, request)
+    db.commit()
+    return TokenOutput(access_token=token)
 
 @router.get("/me", response_model=UserOutput)
 def me(user: User = Depends(get_current_user)):
