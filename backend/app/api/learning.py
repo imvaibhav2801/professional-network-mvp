@@ -1,7 +1,8 @@
 import json
-from urllib.parse import urlparse
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
@@ -19,6 +20,14 @@ def safe_url(value: str, required: bool = False) -> str:
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise HTTPException(422, "Please provide a valid http or https URL.")
     return value[:1200]
+
+def with_utm(url: str, course_id: int) -> str:
+    """Tag outbound links so providers can see Crosslore as a referral source in their own analytics."""
+    parts = urlparse(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    for key, value in {"utm_source": "crosslore", "utm_medium": "referral", "utm_campaign": "crosslore-learn", "utm_content": f"course-{course_id}"}.items():
+        query.setdefault(key, value)
+    return urlunparse(parts._replace(query=urlencode(query)))
 
 def admin_allowed(user: User) -> bool:
     allowed = {x.strip().lower() for x in settings.learning_admin_emails.split(",") if x.strip()}
@@ -110,17 +119,32 @@ def track_course_click(course_id: int, source: str = Query(default="learn", max_
         raise HTTPException(404, "Course not found.")
     db.add(CourseClick(course_id=row.id, user_id=user.id if user else None, source=source[:80]))
     db.commit()
-    return {"redirect_url": row.purchase_url}
+    return {"redirect_url": with_utm(row.purchase_url, row.id)}
 
 @router.get("/analytics/mine")
 def provider_analytics(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     provider = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
     if not provider:
-        return {"courses": 0, "pending": 0, "approved": 0, "external_clicks": 0}
+        return {"courses": 0, "pending": 0, "approved": 0, "external_clicks": 0, "clicks_30_days": 0, "daily": [], "per_course": [], "sources": []}
     rows = db.scalars(select(LearningCourse).where(LearningCourse.provider_id == provider.id)).all()
     ids = [x.id for x in rows]
-    clicks = db.scalar(select(func.count(CourseClick.id)).where(CourseClick.course_id.in_(ids))) if ids else 0
-    return {"courses": len(rows), "pending": sum(x.status == "pending" for x in rows), "approved": sum(x.status == "approved" for x in rows), "external_clicks": clicks or 0}
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    clicks = db.scalars(select(CourseClick).where(CourseClick.course_id.in_(ids))).all() if ids else []
+    def aware(v): return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+    recent = [c for c in clicks if aware(c.created_at) >= since]
+    daily = {(datetime.now(timezone.utc) - timedelta(days=i)).date().isoformat(): 0 for i in range(29, -1, -1)}
+    for c in recent:
+        k = aware(c.created_at).date().isoformat()
+        if k in daily: daily[k] += 1
+    per = {}
+    for c in clicks: per[c.course_id] = per.get(c.course_id, 0) + 1
+    sources = {}
+    for c in recent: sources[c.source] = sources.get(c.source, 0) + 1
+    return {"courses": len(rows), "pending": sum(x.status == "pending" for x in rows), "approved": sum(x.status == "approved" for x in rows),
+            "external_clicks": len(clicks), "clicks_30_days": len(recent), "daily": [{"date": k, "clicks": v} for k, v in daily.items()],
+            "per_course": sorted(({"id": x.id, "title": x.title, "status": x.status, "clicks": per.get(x.id, 0)} for x in rows), key=lambda r: -r["clicks"]),
+            "sources": sorted(({"source": k, "clicks": v} for k, v in sources.items()), key=lambda r: -r["clicks"])[:5],
+            "provider_id": provider.id, "provider_status": provider.status}
 
 @router.get("/course/{course_id}")
 def course_detail(course_id: int, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
@@ -303,3 +327,68 @@ def update_partnership(lead_id: int, status: str = Query(..., pattern="^(new|con
     row.internal_note = note.strip()
     db.commit()
     return {"id": row.id, "status": row.status}
+
+
+@router.get("/provider/{provider_id}/courses")
+def provider_courses(provider_id: int, db: Session = Depends(get_db)):
+    provider = db.get(CourseProvider, provider_id)
+    if not provider or provider.status != "approved":
+        raise HTTPException(404, "Course provider not found.")
+    rows = db.scalars(select(LearningCourse).where(LearningCourse.provider_id == provider.id, LearningCourse.status == "approved").order_by(LearningCourse.created_at.desc()).limit(200)).all()
+    return {"provider": provider_json(provider), "courses": [course_json(r, provider, db) for r in rows]}
+
+class ImportInput(BaseModel):
+    courses: list[dict] = Field(min_length=1, max_length=200)
+
+def _norm(url: str) -> str:
+    return (url or "").strip().lower().rstrip("/")
+
+@router.post("/courses/import")
+def import_courses(payload: ImportInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Bulk-add a catalogue (up to 200 rows). Valid rows are queued for review; duplicates by link are skipped."""
+    provider = db.scalar(select(CourseProvider).where(CourseProvider.owner_id == user.id))
+    if not provider:
+        raise HTTPException(403, "Apply as a course provider before importing courses.")
+    seen = {_norm(u) for u in db.scalars(select(LearningCourse.purchase_url).where(LearningCourse.provider_id == provider.id)).all()}
+    created, skipped, errors = 0, 0, []
+    for index, raw in enumerate(payload.courses, start=1):
+        try:
+            data = dict(raw)
+            if isinstance(data.get("tags"), str):
+                data["tags"] = [t for t in data["tags"].replace(";", ",").split(",") if t.strip()]
+            cert = data.get("certificate", False)
+            data["certificate"] = str(cert).strip().lower() in {"1", "true", "yes", "y"} if not isinstance(cert, bool) else cert
+            data = {k: v for k, v in data.items() if k in CourseInput.model_fields and v not in (None, "")}
+            item = CourseInput(**data)
+            url = safe_url(item.purchase_url, True)
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            errors.append({"row": index, "error": f"{'.'.join(str(x) for x in first['loc'])}: {first['msg']}"})
+            continue
+        except HTTPException as exc:
+            errors.append({"row": index, "error": str(exc.detail)})
+            continue
+        if _norm(url) in seen:
+            skipped += 1
+            continue
+        seen.add(_norm(url))
+        db.add(LearningCourse(provider_id=provider.id, title=item.title.strip(), summary=item.summary.strip(), category=item.category.strip(),
+            level=item.level, format=item.format, price=item.price.strip(), currency=item.currency.upper(), duration=item.duration.strip(),
+            language=item.language.strip(), certificate=item.certificate, purchase_url=url, image_url=safe_url(item.image_url),
+            tags=json.dumps([x.strip()[:60] for x in item.tags if x.strip()][:20]), status="pending"))
+        created += 1
+    db.commit()
+    return {"created": created, "skipped_duplicates": skipped, "errors": errors[:50], "message": f"{created} course(s) submitted for review."}
+
+@router.patch("/admin/providers/{provider_id}/approve-courses")
+def approve_provider_courses(provider_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not admin_allowed(user):
+        raise HTTPException(403, "Learning marketplace reviewer access is not configured for this account.")
+    provider = db.get(CourseProvider, provider_id)
+    if not provider or provider.status != "approved":
+        raise HTTPException(409, "Approve the course provider first.")
+    rows = db.scalars(select(LearningCourse).where(LearningCourse.provider_id == provider.id, LearningCourse.status == "pending")).all()
+    for r in rows:
+        r.status = "approved"
+    db.commit()
+    return {"approved": len(rows)}
