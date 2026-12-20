@@ -5,11 +5,11 @@ import FounderSection from "@/components/FounderSection";
 export const metadata: Metadata = {
   title: "About the Founder | Crosslore",
   description: "Meet Vaibhav Agarwal, founder of Crosslore, and learn about the vision for an AI-powered professional ecosystem connecting people, skills, communities and opportunities across industries.",
-  alternates: { canonical: "https://crosslore-git-main-heeben.vercel.app/about" },
+  alternates: { canonical: "https://crosslore.vercel.app/about" },
   openGraph: {
     title: "About Vaibhav Agarwal, Founder of Crosslore",
     description: "The founder story and vision behind Crosslore, an AI-powered professional ecosystem.",
-    url: "https://crosslore-git-main-heeben.vercel.app/about",
+    url: "https://crosslore.vercel.app/about",
     siteName: "Crosslore",
     type: "profile",
   },
