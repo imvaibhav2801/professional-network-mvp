@@ -733,3 +733,14 @@ class CoursePartnershipLead(Base):
     status: Mapped[str] = mapped_column(String(24), default="new", index=True)
     internal_note: Mapped[str] = mapped_column(String(1200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class ProfessionalActivityMetric(Base):
+    """Privacy-conscious active usage aggregates; no keystrokes, message bodies or URLs."""
+    __tablename__ = "professional_activity_metrics"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    activity_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    section: Mapped[str] = mapped_column(String(60), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
