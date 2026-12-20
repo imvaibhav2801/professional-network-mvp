@@ -352,20 +352,14 @@ img{max-width:100%}
    calm paper background, neutral hairlines, quieter shadows, tighter type.
    --------------------------------------------------------------------------- */
 :root:not([data-theme="dark"]){
-  --color-base:#f8f8f1;
   --color-surface:#ffffff;
-  --color-surface-2:#f5f5ec;
-  --color-chip:#f6f8b4;
-  --color-line:#e4e4d8;
   --color-ink:#0b0b0b;
   --color-soft:#3d3d3a;
   --color-muted:#74746c;
   --cl-shadow-sm:0 1px 2px rgba(10,10,0,.05);
   --cl-shadow-md:0 1px 2px rgba(10,10,0,.04),0 6px 18px rgba(10,10,0,.05);
 }
-:root:not([data-theme="dark"]) body{background:#f8f8f1!important;font-size:15px;line-height:1.55}
-:root:not([data-theme="dark"]) body::before{background:
-  linear-gradient(180deg,rgba(255,255,0,.34) 0,rgba(255,255,0,.12) 240px,rgba(255,255,0,0) 520px)!important}
+:root:not([data-theme="dark"]) body{font-size:15px;line-height:1.55}
 :root:not([data-theme="dark"]) h1,:root:not([data-theme="dark"]) h2,:root:not([data-theme="dark"]) h3{font-weight:650;letter-spacing:-.025em}
 :root:not([data-theme="dark"]) h1{letter-spacing:-.035em}
 
@@ -382,11 +376,6 @@ img{max-width:100%}
 :root:not([data-theme="dark"]) .rounded-2xl{border-radius:14px}
 :root:not([data-theme="dark"]) .rounded-\[22px\]{border-radius:16px}
 :root:not([data-theme="dark"]) .shadow-sm{box-shadow:var(--cl-shadow-sm)}
-
-/* Hero panel: paper with a yellow edge instead of a neon block. */
-:root:not([data-theme="dark"]) .cl-hero::before{
-  background:linear-gradient(115deg,rgba(255,255,0,.22),rgba(255,255,255,.9) 55%)!important;
-  border:1px solid #ecec9a;border-radius:24px}
 
 /* Controls */
 :root:not([data-theme="dark"]) input:not([type=checkbox]):not([type=radio]),:root:not([data-theme="dark"]) textarea,:root:not([data-theme="dark"]) select{
@@ -411,8 +400,6 @@ img{max-width:100%}
 :root:not([data-theme="dark"]) ::selection{background:rgba(255,255,0,.7)!important}
 :root:not([data-theme="dark"]) *{scrollbar-color:#cfcfc0 transparent}
 
-/* Mobile: keep the yellow wash short so content leads. */
-@media(max-width:640px){:root:not([data-theme="dark"]) body::before{background:linear-gradient(180deg,rgba(255,255,0,.3) 0,rgba(255,255,0,0) 260px)!important}}
 
 /* Headings on black panels stay white (the global heading colour rule would otherwise make them invisible). */
 .cl-on-dark h1,.cl-on-dark h2,.cl-on-dark h3{color:#fff!important}
