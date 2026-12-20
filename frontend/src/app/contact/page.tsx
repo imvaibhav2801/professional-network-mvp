@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Contact Crosslore",
   description: "Find the available ways to contact the Crosslore team about support, privacy, safety and partnerships.",
-  alternates: { canonical: "https://crosslore-git-main-heeben.vercel.app/contact" },
+  alternates: { canonical: "https://crosslore.vercel.app/contact" },
 };
 
 export default function Contact() {
