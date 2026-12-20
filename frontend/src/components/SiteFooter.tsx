@@ -3,8 +3,8 @@ import Logo from "@/components/Logo";
 const cols: { title: string; links: [string, string][] }[] = [
   { title: "Product", links: [["Discover people", "/discover"], ["Crosslore Connect (AI)", "/connect"], ["Hire a pro", "/gigs"], ["Ask the network", "/ask"], ["Learn", "/learn"]] },
   { title: "For", links: [["Professionals", "/login?mode=register"], ["Learners", "/login?mode=register"], ["Course providers", "/learn"], ["Organisations", "/institutions"], ["Recruiters", "/pricing"]] },
-  { title: "Company", links: [["About the founder", "/about"], ["Investors", "/investors"], ["Pricing", "/pricing"], ["News", "/news"], ["Help", "/help"]] },
-  { title: "Trust", links: [["Privacy", "/privacy"], ["Community guidelines", "/guidelines"], ["Trust & verification", "/trust"]] },
+  { title: "Company", links: [["About the founder", "/about"], ["Investors", "/investors"], ["Pricing", "/pricing"], ["Insights", "/insights"], ["News", "/news"], ["Contact", "/contact"], ["Help", "/help"]] },
+  { title: "Trust", links: [["Privacy", "/privacy"], ["Terms", "/terms"], ["Community guidelines", "/guidelines"], ["Trust & verification", "/trust"]] },
 ];
 
 export default function SiteFooter() {

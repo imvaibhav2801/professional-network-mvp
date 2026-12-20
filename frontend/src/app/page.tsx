@@ -51,8 +51,8 @@ export default function Home(){
   <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)]">
    <div>
     <p className="cl-status"><i/>Crosslore AI is ready. Ask for anyone, in any field.</p>
-    <h1 className="mt-5 max-w-[640px] text-[38px] font-semibold leading-[1.04] sm:text-[56px]">Tell us who you need. We’ll look in every field.</h1>
-    <p className="mt-5 max-w-[520px] text-base leading-7 text-soft">Describe the skill, the problem or the kind of person. Crosslore matches you with people beyond your industry and drafts the first message for you.</p>
+    <h1 className="mt-5 max-w-[640px] text-[38px] font-semibold leading-[1.04] sm:text-[56px]">Find the right people, ideas and opportunities—across every field.</h1>
+    <p className="mt-5 max-w-[520px] text-base leading-7 text-soft">Crosslore is an AI-powered professional discovery and collaboration network for students, professionals, freelancers, creators, mentors and service providers. Describe what you need and discover expertise beyond your usual industry.</p>
     <form action="/connect" method="get" className="cl-prompt mt-7 max-w-[620px]">
      <input name="q" required minLength={3} autoComplete="off" aria-label="Describe who you need" placeholder="I need a designer who understands healthcare"/>
      <button type="submit">Find people</button>

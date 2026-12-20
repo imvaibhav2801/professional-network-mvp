@@ -1,5 +1,12 @@
 import InfoPage from "@/components/InfoPage";
-export const metadata = { title: "Community guidelines | Crosslore" };
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Community Guidelines | Crosslore",
+  description: "Read the standards for respectful professional networking, safe collaboration, honest profiles and responsible participation on Crosslore.",
+  alternates: { canonical: "https://crosslore.vercel.app/guidelines" },
+};
+
 export default function Guidelines() {
   return (
     <InfoPage title="Community guidelines" updated="December 2026">

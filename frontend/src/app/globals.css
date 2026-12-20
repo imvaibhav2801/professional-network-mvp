@@ -280,7 +280,6 @@ img{max-width:100%}
 :root[data-reduced-motion="true"] *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
 
 
-
 /* Crosslore themes: retain the original vivid yellow, white and black identity. */
 :root[data-theme="light"]{color-scheme:light;--color-base:#fffef0;--color-surface:#fff;--color-surface-2:#fffed0;--color-chip:#f5ff72;--color-line:#e8e7b6;--color-ink:#080808;--color-soft:#343434;--color-muted:#737373;--color-accent:#e1ff00;--color-accent-ink:#111;--color-pulse:#d9f500;--color-spark:#e1ff00}
 :root[data-theme="light"] body{background:linear-gradient(112deg,#ffff00 0%,#ffff78 24%,#fffed5 49%,#fff 76%)!important;color:#080808!important}
@@ -392,3 +391,28 @@ img{max-width:100%}
 
 /* Headings on black panels stay white (the global heading colour rule would otherwise make them invisible). */
 .cl-on-dark h1,.cl-on-dark h2,.cl-on-dark h3{color:#fff!important}
+
+/* Crosslore UI refinement — preserve the original electric-yellow, white and black identity. */
+:root{--color-base:#fffef0;--color-surface:#fff;--color-surface-2:#fffedb;--color-chip:#f5ff72;--color-line:#e8e7b6;--color-ink:#080808;--color-soft:#343434;--color-muted:#737373;--color-accent:#e1ff00;--color-accent-ink:#111}
+:root[data-theme="light"]{color-scheme:light;--color-base:#fffef0;--color-surface:#fff;--color-surface-2:#fffedb;--color-chip:#f5ff72;--color-line:#e8e7b6;--color-ink:#080808;--color-soft:#343434;--color-muted:#737373;--color-accent:#e1ff00;--color-accent-ink:#111}
+:root[data-theme="light"] body{background:linear-gradient(112deg,#ffff00 0%,#ffff78 24%,#fffed5 49%,#fff 76%)!important;color:#080808!important}
+:root[data-theme="light"] body::before{background:radial-gradient(45rem 30rem at 8% 4%,rgba(255,255,0,.36),transparent 70%),radial-gradient(40rem 28rem at 94% 15%,rgba(225,255,0,.2),transparent 70%),radial-gradient(40rem 25rem at 52% 100%,rgba(255,255,180,.25),transparent 70%)!important}
+:root[data-theme="light"] .cl-topbar,:root[data-theme="light"] .cl-page-header,:root[data-theme="light"] .cl-mobile-nav{background:rgba(255,255,255,.94)!important;border-color:#e8e7b6!important;box-shadow:0 6px 24px rgba(20,25,35,.045)!important}
+:root[data-theme="light"] .cl-card{background:#fff!important;border-color:#e9e9cf!important;border-radius:18px!important;box-shadow:0 8px 26px rgba(20,25,35,.045)!important}
+:root[data-theme="light"] .cl-card:hover{border-color:#d5e900!important;transform:translateY(-1px)}
+:root[data-theme="light"] .cl-button-primary,:root[data-theme="light"] .cl-prompt button,:root[data-theme="light"] .bg-accent-grad{background:#050505!important;color:#fff!important;border-color:#050505!important}
+:root[data-theme="light"] .cl-button-primary:hover,:root[data-theme="light"] .cl-prompt button:hover{background:#242424!important}
+:root[data-theme="light"] .cl-button-secondary,:root[data-theme="light"] .cl-example{border-color:#e5e3c7!important;background:#fff!important;color:#171717!important}
+:root[data-theme="light"] .cl-button-secondary:hover,:root[data-theme="light"] .cl-example:hover{background:#f5ff72!important;border-color:#d9ed00!important}
+:root[data-theme="light"] .cl-hero::before{background:linear-gradient(112deg,rgba(255,255,0,.4),rgba(255,255,150,.55) 45%,rgba(255,255,255,.88))!important}
+:root[data-theme="light"] .cl-tabs{border-color:#e8e7b6!important;box-shadow:0 2px 8px rgba(20,25,35,.035)!important}
+:root[data-theme="light"] .cl-tab[aria-selected="true"]{background:#050505!important;border-color:#050505!important;color:#fff!important}
+:root[data-theme="light"] input:focus,:root[data-theme="light"] textarea:focus,:root[data-theme="light"] select:focus{border-color:#c7df00!important;box-shadow:0 0 0 3px rgba(225,255,0,.22)!important}
+.cl-shell main{max-width:1440px}
+.cl-shell article,.cl-shell section{scroll-margin-top:90px}
+.cl-shell :is(h1,h2,h3){line-height:1.16}
+.cl-shell :is(button,a,[role="button"]):focus-visible{outline:2px solid #a8bc00!important;outline-offset:3px!important}
+.cl-shell :is(input,textarea,select){min-height:40px}
+.cl-shell img{object-fit:cover}
+@media(max-width:640px){.cl-shell{padding-bottom:90px}.cl-mobile-nav{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}.cl-mobile-nav button{min-width:0;font-size:9px}.cl-mobile-nav svg{width:19px;height:19px}}
+@media(prefers-reduced-motion:reduce){.cl-shell main{animation:none!important}}
