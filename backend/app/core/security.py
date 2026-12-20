@@ -11,6 +11,9 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
-def create_access_token(subject: str) -> str:
+def create_access_token(subject: str, session_id: str | None = None) -> str:
     expires = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_minutes)
-    return jwt.encode({"sub": subject, "exp": expires}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    payload = {"sub": subject, "exp": expires}
+    if session_id:
+        payload["jti"] = session_id
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
