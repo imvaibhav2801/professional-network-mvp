@@ -113,6 +113,7 @@ export default function Home(){
     <a href="tel:+918669174054" className="text-soft hover:text-ink">Phone: +91 86691 74054</a>
     <a href="mailto:agarwalvaibhav2801@gmail.com" className="text-soft hover:text-ink">Email: agarwalvaibhav2801@gmail.com</a>
     <a href="/about" className="mt-1 font-semibold text-accent-ink hover:underline">About the founder ↗</a>
+    <a href="/insights" className="font-semibold text-accent-ink hover:underline">Crosslore Insights ↗</a>
    </div>
   </div>
   <div className="mx-auto mt-9 flex max-w-[1386px] flex-col gap-4 border-t border-line pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
