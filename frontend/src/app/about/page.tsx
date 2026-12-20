@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Logo from "@/components/Logo";
+import SiteFooter from "@/components/SiteFooter";
 import FounderSection from "@/components/FounderSection";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function AboutPage() {
         </div>
       </header>
       <FounderSection />
+      <SiteFooter />
     </main>
   );
 }

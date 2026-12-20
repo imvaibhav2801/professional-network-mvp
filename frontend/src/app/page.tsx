@@ -5,6 +5,8 @@ import Constellation from "@/components/Constellation";
 import {Icon} from "@/components/Icon";
 import PostCard from "@/components/PostCard";
 import CompletionNudge from "@/components/CompletionNudge";
+import LandingSections from "@/components/LandingSections";
+import SiteFooter from "@/components/SiteFooter";
 import PhotoAvatar from "@/components/Avatar";
 import { useEffect, useMemo, useState } from "react";
 
@@ -78,6 +80,7 @@ export default function Home(){
    </div>
   </div>
  </section>
+ {!signedIn&&<LandingSections/>}
  <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-7 lg:grid-cols-[220px_minmax(0,1fr)_280px]">
  <aside className="hidden lg:block"><div className="sticky top-[94px] max-h-[calc(100vh-110px)] space-y-4 overflow-y-auto pr-1"><div className="rounded-2xl border border-line bg-surface p-4"><div className="flex items-center gap-3">{mine?<PhotoAvatar id={mine.id} name={userName} size={48}/>:<Avatar name={userName} size="lg"/>}<div className="min-w-0"><a href={signedIn?"/profile/me":"/login"} className="block truncate text-sm font-bold hover:underline">{signedIn?userName:"Join Crosslore"}</a><span className="line-clamp-2 text-xs text-muted">{mine?.headline||"Professional community"}</span></div></div><a href="/onboarding" className="mt-4 block rounded-lg bg-surface-2 px-3 py-2.5 text-center text-xs font-semibold text-accent-ink">Edit identity basics ↗</a><a href="/profile/edit" className="mt-2 block rounded-lg border border-line px-3 py-2.5 text-center text-xs font-semibold text-accent-ink">Expand your profile ↗</a></div>
  <nav aria-label="Main" className="rounded-2xl border border-line bg-surface p-2">{navGroups.map((g,gi)=>{const hasActive=g.items.some(it=>!it.href&&section===it.label);const closed=!!g.title&&closedGroups.includes(g.title)&&!hasActive;return <div key={gi} className={gi>0?"mt-1.5 border-t border-line pt-1.5":""}>{g.title&&<button type="button" aria-expanded={!closed} onClick={()=>setClosedGroups(v=>v.includes(g.title)?v.filter(x=>x!==g.title):[...v,g.title])} className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[11px] font-semibold text-muted hover:text-ink"><span>{g.title}</span><span aria-hidden className={`text-[10px] transition-transform ${closed?"":"rotate-180"}`}>▾</span></button>}{!closed&&g.items.map(it=>{const active=!it.href&&section===it.label;const cls=`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-[13px] font-medium ${active?"border-line bg-surface-2 font-semibold text-ink":"border-transparent text-soft hover:border-line hover:bg-surface-2 hover:text-ink"}`;const inner=<><Icon name={it.icon} size={16}/><span className="truncate">{it.label}</span>{it.badge&&<span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-ink">{it.badge}</span>}{it.dot&&<span className="ml-auto h-2 w-2 rounded-full bg-accent"/>}</>;return it.href?<a key={it.label} href={it.href} className={cls}>{inner}</a>:<button key={it.label} aria-current={active?"page":undefined} onClick={()=>setSection(it.label)} className={cls}>{inner}</button>})}</div>})}</nav>
@@ -105,18 +108,7 @@ export default function Home(){
  <div className="rounded-2xl border border-line bg-surface p-5"><h3 className="text-sm font-semibold">Suggested communities</h3>{starterGroups.map(g=><button key={g.id} onClick={()=>setSection("Groups")} className="mt-4 block w-full text-left"><b className="block text-xs">{g.name}</b><span className="mt-1 block text-xs text-muted">{g.members} members · Explore</span></button>)}<button onClick={()=>setSection("Groups")} className="mt-4 text-xs font-semibold text-accent-ink">Explore all groups</button></div>
  <div className="rounded-2xl bg-accent-grad p-5 text-white"><div className="text-xs font-bold text-[#b8c9dc]">Crosslore AI</div><h3 className="mt-2 text-base font-semibold">Better questions. Better connections.</h3><p className="mt-2 text-xs leading-6 text-[#d2deea]">Get help finding complementary expertise and preparing thoughtful introductions.</p><a href="/ai-networking" className="mt-4 inline-block rounded-lg bg-surface px-3 py-2 text-xs font-semibold text-accent-ink">Try AI discovery ↗</a></div></aside>
  </div>
- <footer className="border-t border-line bg-surface px-4 py-12 pb-24 sm:px-7 lg:pb-12">
-  <div className="mx-auto flex max-w-[1386px] flex-col justify-between gap-8 md:flex-row md:items-end">
-   <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-muted">Get in touch</p><h2 className="mt-3 text-3xl font-bold tracking-tight">Let’s build connections that matter.</h2><p className="mt-2 text-sm text-soft">For partnerships, feedback and professional enquiries.</p></div>
-   <div className="grid gap-3 text-sm md:min-w-[340px]">
-    <p className="font-semibold text-ink">Vaibhav Agarwal <span className="font-normal text-muted">· Founder, Crosslore</span></p>
-    <a href="tel:+918669174054" className="text-soft hover:text-ink">Phone: +91 86691 74054</a>
-    <a href="mailto:agarwalvaibhav2801@gmail.com" className="text-soft hover:text-ink">Email: agarwalvaibhav2801@gmail.com</a>
-    <a href="/about" className="mt-1 font-semibold text-accent-ink hover:underline">About the founder ↗</a>
-   </div>
-  </div>
-  <div className="mx-auto mt-9 max-w-[1386px] border-t border-line pt-5 text-xs text-muted">© 2026 Crosslore. Different worlds. Shared possibilities.</div>
- </footer>
+ <div className="pb-20 lg:pb-0"><SiteFooter/></div>
  <div className="cl-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-line bg-surface px-0.5 py-2 lg:hidden">{[["Feed","home"],["Discover","search"],["Learn","book"],["Opportunities","arrow"],["Messages","mail"],["Groups","grid"],["Calls & meetings","video"]].map(([n,i])=><button key={n} onClick={()=>setSection(n)} className={`flex flex-col items-center gap-1 text-[10px] ${section===n?"font-bold text-accent-ink":"text-muted"}`}><Icon name={i} size={20}/>{n==="Calls & meetings"?"Calls":n}</button>)}</div>
  </main>
 }

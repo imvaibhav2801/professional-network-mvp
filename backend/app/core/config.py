@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     smtp_from: str = "Crosslore <no-reply@crosslore.app>"
     # Shared secret that lets an external scheduler call POST /engage/digest/run. Empty disables it.
     digest_secret: str = ""
+    # Lets the founder read investor enquiries via GET /public/investor-interest (header X-Admin-Secret). Empty disables it.
+    admin_secret: str = ""
     redis_url: str = ""
     jitsi_domain: str = "meet.jit.si"
 

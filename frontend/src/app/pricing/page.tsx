@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import AppHeader from "@/components/AppHeader";
-import Logo from "@/components/Logo";
+import SiteFooter from "@/components/SiteFooter";
 
 type Plan = {
   name: string; audience: string; monthly: number; description: string;
@@ -26,11 +26,11 @@ export default function PricingPage() {
   return <div className="cl-page min-h-screen">
     <AppHeader active="/pricing" />
     <main className="mx-auto max-w-[1180px] px-4 pb-20 pt-12 sm:px-6">
-      <section className="relative overflow-hidden rounded-[30px] border border-line bg-white px-6 py-12 text-center shadow-[0_18px_60px_rgba(42,62,111,.07)] sm:px-12 sm:py-16">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#8b75e8]/10 blur-3xl"/>
-        <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#63b8c9]/10 blur-3xl"/>
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-white px-6 py-12 text-center shadow-sm sm:px-12 sm:py-16">
+        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#ffff00]/25 blur-3xl"/>
+        <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#ffff00]/15 blur-3xl"/>
         <div className="relative">
-          <span className="inline-flex rounded-full border border-[#d9ddff] bg-[#f3f4ff] px-3 py-1 text-xs font-bold uppercase tracking-[.14em] text-[#5969c8]">Crosslore plans</span>
+          <span className="inline-flex rounded-full border border-line bg-[#f6f8b4] px-3 py-1 text-xs font-semibold text-ink">Crosslore plans</span>
           <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-tight text-ink sm:text-5xl">The right tools for every kind of ambition.</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-soft">Start with a free professional network. Upgrade when you need deeper insights, more discovery, hiring tools or an organised community.</p>
           <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 p-1">
@@ -70,7 +70,7 @@ export default function PricingPage() {
         <div className="rounded-2xl bg-surface-2 p-5"><p className="text-sm font-bold text-ink">Designed to stay accessible</p><p className="mt-2 text-sm leading-6 text-soft">Core networking, basic messaging and community participation remain free. Paid plans add optional productivity, discovery and organisation tools — they do not gatekeep the network.</p></div>
       </section>
       <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-5 text-muted">Pricing and included features are proposed launch plans and may change. Paid subscriptions and recurring billing are not yet available on this website. No payment will be collected through this page. Business plans can contact the Crosslore team to discuss early access.</p>
-      <div className="mt-8 flex items-center justify-center"><Logo/></div>
     </main>
+    <SiteFooter/>
   </div>;
 }
