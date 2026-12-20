@@ -321,3 +321,29 @@ img{max-width:100%}
 :root[data-theme="dark"] .cl-status,:root[data-theme="dark"] .cl-legend{color:#bbb!important}
 :root[data-theme="dark"] .cl-match-card{background:rgba(16,16,16,.97)!important;color:#fff!important;border-color:#444!important}
 :root[data-theme="dark"] .cl-match-card p:first-child{color:#fff!important}
+
+
+/* Crosslore UI refinement — quieter surfaces, clearer hierarchy, accessible motion. */
+:root{--color-base:#f7f8fa;--color-surface:#fff;--color-surface-2:#f2f4f7;--color-chip:#f0f2f5;--color-line:#e6e8ec;--color-ink:#17191d;--color-soft:#555d69;--color-muted:#858d99;--color-accent:#d5ef00;--color-accent-ink:#17191d}
+:root[data-theme="light"]{--color-base:#f7f8fa;--color-surface:#fff;--color-surface-2:#f2f4f7;--color-chip:#f0f2f5;--color-line:#e6e8ec;--color-ink:#17191d;--color-soft:#555d69;--color-muted:#858d99;--color-accent:#d5ef00;--color-accent-ink:#17191d}
+:root[data-theme="light"] body{background:#f7f8fa!important;color:#17191d!important}
+:root[data-theme="light"] body::before{background:radial-gradient(42rem 28rem at 5% 0%,rgba(213,239,0,.12),transparent 70%),radial-gradient(36rem 26rem at 96% 12%,rgba(30,40,60,.035),transparent 72%)!important}
+:root[data-theme="light"] .cl-topbar,:root[data-theme="light"] .cl-page-header,:root[data-theme="light"] .cl-mobile-nav{background:rgba(255,255,255,.9)!important;border-color:#e6e8ec!important;box-shadow:0 6px 24px rgba(20,25,35,.045)!important}
+:root[data-theme="light"] .cl-card{border-color:#e8eaee!important;border-radius:18px!important;box-shadow:0 8px 26px rgba(20,25,35,.035)!important}
+:root[data-theme="light"] .cl-card:hover{border-color:#d6df9a!important;transform:translateY(-1px)}
+:root[data-theme="light"] .cl-button-primary,:root[data-theme="light"] .cl-prompt button,:root[data-theme="light"] .bg-accent-grad{background:#101114!important;color:#fff!important;border-color:#101114!important}
+:root[data-theme="light"] .cl-button-primary:hover,:root[data-theme="light"] .cl-prompt button:hover{background:#303238!important}
+:root[data-theme="light"] .cl-button-secondary,:root[data-theme="light"] .cl-example{border-color:#e5e7eb!important;background:#fff!important;color:#272a30!important}
+:root[data-theme="light"] .cl-button-secondary:hover,:root[data-theme="light"] .cl-example:hover{background:#f5f7e8!important;border-color:#dbe79b!important}
+:root[data-theme="light"] .cl-hero::before{background:linear-gradient(115deg,rgba(231,240,177,.42),rgba(245,247,239,.8) 54%,rgba(255,255,255,.85))!important}
+:root[data-theme="light"] .cl-tabs{border-color:#e6e8ec!important;box-shadow:0 2px 8px rgba(20,25,35,.035)!important}
+:root[data-theme="light"] .cl-tab[aria-selected="true"]{background:#111!important;border-color:#111!important;color:#fff!important}
+:root[data-theme="light"] input:focus,:root[data-theme="light"] textarea:focus,:root[data-theme="light"] select:focus{border-color:#9eae40!important;box-shadow:0 0 0 3px rgba(213,239,0,.18)!important}
+.cl-shell main{max-width:1440px}
+.cl-shell article,.cl-shell section{scroll-margin-top:90px}
+.cl-shell :is(h1,h2,h3){line-height:1.16}
+.cl-shell :is(button,a,[role="button"]):focus-visible{outline:2px solid #9cad35!important;outline-offset:3px!important}
+.cl-shell :is(input,textarea,select){min-height:40px}
+.cl-shell img{object-fit:cover}
+@media(max-width:640px){.cl-shell{padding-bottom:90px}.cl-mobile-nav{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}.cl-mobile-nav button{min-width:0;font-size:9px}.cl-mobile-nav svg{width:19px;height:19px}}
+@media(prefers-reduced-motion:reduce){.cl-shell main{animation:none!important}}
