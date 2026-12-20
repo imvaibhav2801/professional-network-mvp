@@ -8,10 +8,13 @@ const siteUrl = "https://crosslore.vercel.app";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Crosslore | AI-Powered Professional Network & Discovery Platform",
+    default: "Crosslore — Discover Professionals, Build Collaborations & Grow",
     template: "%s | Crosslore",
   },
-  description: "Crosslore is an AI-powered professional ecosystem to discover people, find experts and service providers, build collaborations, join communities, explore opportunities and connect across industries.",
+  description: "Discover professionals, creators, freelancers, mentors and service providers across industries. Use AI-powered discovery to find expertise, build collaborations, join communities and explore opportunities on Crosslore.",
+  keywords: ["professional networking", "discover professionals", "AI professional discovery", "freelancers", "creators", "professional collaboration", "career development", "professional communities"],
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
   applicationName: "Crosslore",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
@@ -23,13 +26,13 @@ export const metadata: Metadata = {
     type: "website",
     url: siteUrl,
     siteName: "Crosslore",
-    title: "Crosslore | AI-Powered Professional Network & Discovery Platform",
-    description: "Discover professionals, creators, freelancers, mentors and service providers. Build meaningful collaborations across every industry.",
+    title: "Crosslore — Discover Professionals & Build Cross-Industry Collaborations",
+    description: "Find professionals, creators, freelancers, mentors and service providers. Discover expertise, join communities and turn shared interests into meaningful collaborations.",
   },
   twitter: {
     card: "summary",
-    title: "Crosslore | AI-Powered Professional Network",
-    description: "Discover people, expertise and opportunities across every field.",
+    title: "Crosslore — Professional Discovery Across Every Field",
+    description: "Discover people, expertise, communities and opportunities across every field.",
   },
 };
 
@@ -53,6 +56,21 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         name: "Crosslore",
         url: siteUrl,
         description: "AI-powered professional network and cross-industry discovery platform.",
+        publisher: { "@id": siteUrl + "/#organization" },
+        potentialAction: {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: siteUrl + "/connect?q={search_term_string}" },
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "WebApplication",
+        "@id": siteUrl + "/#app",
+        name: "Crosslore",
+        url: siteUrl,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        description: "A professional discovery and collaboration platform for people across industries.",
         publisher: { "@id": siteUrl + "/#organization" },
       },
     ],
