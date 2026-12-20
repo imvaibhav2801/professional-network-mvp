@@ -1,6 +1,13 @@
 import InfoPage from "@/components/InfoPage";
-export const metadata = { title: "Help | Crosslore" };
-export default function Help() {
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Help Centre | Crosslore",
+  description: "Find answers about connecting with people, account access, profile privacy, password resets and using Crosslore features.",
+  alternates: { canonical: "https://crosslore.vercel.app/help" },
+};
+
+export default function Help() {export default function Help() {
   return (
     <InfoPage title="Help">
       <h2>How do I connect with someone?</h2>
