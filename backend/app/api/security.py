@@ -68,3 +68,19 @@ def revoke_other_sessions(request: Request, user: User = Depends(get_current_use
 def security_activity(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(SecuritySession).where(SecuritySession.user_id == user.id).order_by(SecuritySession.created_at.desc()).limit(30)).all()
     return [{"id": r.id, "device": r.user_agent, "ip_address": r.ip_address, "created_at": r.created_at.isoformat(), "revoked_at": r.revoked_at.isoformat() if r.revoked_at else None, "status": "revoked" if r.revoked_at else "active"} for r in rows]
+
+
+@router.delete("/sessions/current")
+def revoke_current_session(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    try:
+        current_id = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]).get("jti")
+    except Exception:
+        current_id = None
+    if not current_id:
+        return {"status": "legacy_session"}
+    row = db.scalar(select(SecuritySession).where(SecuritySession.id == current_id, SecuritySession.user_id == user.id))
+    if row and row.revoked_at is None:
+        row.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"status": "revoked"}
