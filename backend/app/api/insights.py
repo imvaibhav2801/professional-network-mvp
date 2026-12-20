@@ -162,7 +162,7 @@ TRENDS = [
 
 
 class ActivityMetricIn(BaseModel):
-    activity_type: str = Field(pattern="^(website|call)$")
+    activity_type: str = Field(pattern="^(website|call|call_session)$")
     duration_seconds: int = Field(ge=1, le=120)
     section: str = Field(default="", max_length=60)
 
@@ -195,7 +195,7 @@ def activity_insights(user: User = Depends(get_current_user), db: Session = Depe
             sections[key] = sections.get(key, 0) + row.duration_seconds
     return {"website_seconds_7d": web7, "website_seconds_30d": web30, "website_seconds_total": weball,
         "call_seconds_7d": call7, "call_seconds_30d": call30, "call_seconds_total": callall,
-        "call_sessions_30d": sum(1 for r in recent if r.activity_type == "call"),
+        "call_sessions_30d": sum(1 for r in recent if r.activity_type == "call_session"),
         "sections_30d": [{"name": k, "seconds": v} for k, v in sorted(sections.items(), key=lambda x: -x[1])[:8]],
         "tracked_since": min((_aware(r.created_at) for r in rows), default=None)}
 
