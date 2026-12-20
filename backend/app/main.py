@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from sqlalchemy import inspect, text
 from app.db import Base, engine
 from app.api.health import router as health_router
 from app.api.auth import router as auth_router
@@ -75,6 +76,11 @@ def create_tables():
             raise RuntimeError("Production must use PostgreSQL; configure DATABASE_URL")
     # Lightweight MVP bootstrap. Use Alembic migrations before production scale.
     Base.metadata.create_all(bind=engine)
+    columns = {column['name'] for column in inspect(engine).get_columns('profiles')}
+    with engine.begin() as connection:
+        if 'latitude' not in columns: connection.execute(text('ALTER TABLE profiles ADD COLUMN latitude FLOAT'))
+        if 'longitude' not in columns: connection.execute(text('ALTER TABLE profiles ADD COLUMN longitude FLOAT'))
+        if 'nearby_discovery_enabled' not in columns: connection.execute(text('ALTER TABLE profiles ADD COLUMN nearby_discovery_enabled BOOLEAN NOT NULL DEFAULT FALSE'))
 
 @app.get("/")
 def root():
