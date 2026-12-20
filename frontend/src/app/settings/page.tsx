@@ -195,7 +195,7 @@ export default function SettingsPage() {
               <div className="flex gap-2"><button disabled={del.confirm !== "DELETE"} className="rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-base disabled:opacity-40">Delete everything</button><button type="button" onClick={() => setDel({ password: "", confirm: "", open: false })} className="rounded-lg border border-line px-4 py-2 text-xs">Cancel</button></div>
             </form>}
         </Card>}
-        <button onClick={() => { try { localStorage.removeItem("crosslore_token"); } catch { /* ignore */ } window.location.href = "/"; }} className="text-sm font-semibold text-muted underline">Sign out</button>
+        <button onClick={async () => { try { await api("/security/sessions/current", { method: "DELETE" }); } catch { /* always clear local credentials */ } try { localStorage.removeItem("crosslore_token"); } catch { /* ignore */ } window.location.href = "/"; }} className="text-sm font-semibold text-muted underline">Sign out</button>
       </main>
     </div>
   );
