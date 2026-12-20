@@ -7,13 +7,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import (SavedSearch, DigestPreference, CollaborationRoom, CollaborationRoomMember,
-    MentorSession, SkillSwapPost, SkillSwapInterest, Opportunity, GigRequest, Profile, User, Notification)
+    MentorSession, SkillSwapPost, SkillSwapInterest, Opportunity, GigRequest, JobPosting, Profile, User, Notification)
 
 router=APIRouter(prefix="/engage",tags=["Crosslore engagement"])
 
 class SavedSearchIn(BaseModel):
     label:str=Field(default="",max_length=120)
-    search_type:str=Field(default="opportunities",pattern="^(opportunities|gigs)$")
+    search_type:str=Field(default="opportunities",pattern="^(opportunities|gigs|jobs)$")
     query:str=Field(default="",max_length=200)
     category:str=Field(default="",max_length=100)
     location:str=Field(default="",max_length=120)
@@ -41,14 +41,16 @@ def _search_matches(row,search):
     blob=" ".join(str(getattr(row,k,"") or "") for k in ("title","description","category","opportunity_type","location","organizer")).lower()
     return (not search.query or search.query.lower() in blob) and (not search.category or search.category.lower() in str(getattr(row,"category","")).lower()) and (not search.location or search.location.lower() in str(getattr(row,"location","")).lower())
 
+def matching_rows(db,s):
+    model={"opportunities":Opportunity,"gigs":GigRequest,"jobs":JobPosting}[s.search_type]
+    rows=db.scalars(select(model).order_by(model.created_at.desc()).limit(200)).all()
+    return [r for r in rows if (getattr(r,"status","open") in ("open","approved","published")) and getattr(r,"is_active",True) and _search_matches(r,s)]
+
 @router.get("/saved-searches/{search_id}/matches")
 def search_matches(search_id:int,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     s=db.scalar(select(SavedSearch).where(SavedSearch.id==search_id,SavedSearch.user_id==user.id))
     if not s: raise HTTPException(404,"Saved search not found.")
-    model=Opportunity if s.search_type=="opportunities" else GigRequest
-    rows=db.scalars(select(model).order_by(model.created_at.desc()).limit(200)).all()
-    rows=[r for r in rows if (getattr(r,"status","open") in ("open","approved","published")) and _search_matches(r,s)]
-    return [{"id":r.id,"title":r.title,"description":r.description,"category":r.category,"location":r.location,"created_at":r.created_at,"url":("/opportunities" if s.search_type=="opportunities" else "/gigs")} for r in rows[:50]]
+    return [{"id":r.id,"title":r.title,"description":r.description,"category":getattr(r,"category",""),"location":r.location,"created_at":r.created_at,"url":{"opportunities":"/opportunities","gigs":"/gigs","jobs":"/jobs"}[s.search_type]} for r in matching_rows(db,s)[:50]]
 
 class DigestIn(BaseModel):
     cadence:str=Field(default="weekly",pattern="^(daily|weekly|off)$")

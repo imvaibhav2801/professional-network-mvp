@@ -9,7 +9,8 @@ type Resp = { id: number; status: string; message: string; quote: string; create
 const MODE: Record<string, string> = { on_site: "On-site", remote: "Remote", either: "On-site or remote" };
 const tabs = [["find", "Find work"], ["post", "Post a job"], ["mine", "My jobs"], ["responded", "My responses"]] as const;
 const field = "mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-ink";
-const ago = (iso: string) => { const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000); return s < 3600 ? "Just now" : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; };
+const utc = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z");
+const ago = (iso: string) => { const s = Math.max(0, (Date.now() - utc(iso).getTime()) / 1000); return s < 3600 ? "Just now" : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; };
 
 function Chips({ g }: { g: Gig }) {
   return <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold text-soft">{[g.category, MODE[g.mode], g.location, g.budget && `Budget ${g.budget}`, g.when_needed && `Needed ${g.when_needed}`].filter(Boolean).map((t) => <span key={String(t)} className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5">{t}</span>)}</div>;

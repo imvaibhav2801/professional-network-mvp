@@ -433,4 +433,3 @@ async def growth_recommendations(payload: GrowthRequest, user: User = Depends(ge
         "profile_context": {"skills": person["skills"], "interests": person["interests"]},
         "message": "Add GEMINI_API_KEY to the backend environment to enable generative recommendations. Profile-based matching is active meanwhile."
     }
-}

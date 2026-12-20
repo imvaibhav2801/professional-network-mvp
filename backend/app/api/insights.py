@@ -225,3 +225,38 @@ def news(user: User | None = Depends(get_optional_user), db: Session = Depends(g
         items.append({"kind": "posts", "title": (row.body or "")[:90], "body": f"{row.topic or 'General'} · {row.n} appreciations", "href": "/", "at": row.created_at.isoformat()})
     items.sort(key=lambda x: x["at"], reverse=True)
     return {"updates": items, "trends": TRENDS, "tracker": FEATURE_TRACKER}
+
+
+@router.get("/why")
+def why_suggested(profile_ids: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Plain-language reasons Crosslore thinks two people should talk. Ids are profile ids, comma separated (max 30)."""
+    me = user.profile
+    ids = [int(x) for x in profile_ids.split(",") if x.strip().isdigit()][:30]
+    mine_skills = {s.lower(): s for s in _list(me.skills)} if me else {}
+    mine_interests = {s.lower(): s for s in _list(me.interests)} if me else {}
+    out: dict[int, dict] = {}
+    for p in db.scalars(select(Profile).where(Profile.id.in_(ids))).all() if ids else []:
+        reasons: list[dict] = []
+        theirs = {s.lower(): s for s in _list(p.skills)}
+        shared = [theirs[k] for k in theirs if k in mine_skills]
+        if shared:
+            reasons.append({"kind": "skills", "text": "You both know " + ", ".join(shared[:3])})
+        teach = [theirs[k] for k in theirs if k in mine_interests and k not in mine_skills]
+        if teach:
+            reasons.append({"kind": "learn", "text": "They know " + ", ".join(teach[:3]) + ", which is on your interests list"})
+        learn = [mine_skills[k] for k in mine_skills if k in {s.lower() for s in _list(p.interests)} and k not in theirs]
+        if learn:
+            reasons.append({"kind": "teach", "text": "You could help with " + ", ".join(learn[:3]) + ", which they are interested in"})
+        common = [mine_interests[k] for k in mine_interests if k in {s.lower() for s in _list(p.interests)}]
+        if common:
+            reasons.append({"kind": "interests", "text": "Shared interests: " + ", ".join(common[:3])})
+        cross = bool(me and p.industry and me.industry and p.industry.lower() != me.industry.lower())
+        if cross:
+            reasons.append({"kind": "cross", "text": f"Different field: they work in {p.industry}, you work in {me.industry}. A fresh perspective."})
+        if me and p.location and me.location and p.location.split(",")[0].strip().lower() == me.location.split(",")[0].strip().lower():
+            reasons.append({"kind": "place", "text": f"You are both in {p.location.split(',')[0].strip()}"})
+        goals = [g for g in _list(p.collaboration_goals)]
+        if goals:
+            reasons.append({"kind": "goals", "text": "Looking for: " + ", ".join(goals[:2])})
+        out[p.id] = {"reasons": reasons[:4], "cross_industry": cross}
+    return out
