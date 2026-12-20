@@ -10,6 +10,15 @@ const cols: { title: string; links: [string, string][] }[] = [
 export default function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-line bg-white">
+      <div className="border-b border-line bg-[#f6f8b4]"><div className="mx-auto flex max-w-[1180px] flex-col justify-between gap-6 px-4 py-9 sm:px-6 md:flex-row md:items-end">
+        <div><h2 className="text-2xl font-semibold tracking-tight">Let’s build connections that matter.</h2><p className="mt-2 text-sm text-soft">Questions, partnerships or feedback? Reach the founder directly.</p></div>
+        <div className="grid gap-1.5 text-sm md:min-w-[340px]">
+          <p className="font-semibold">Vaibhav Agarwal <span className="font-normal text-soft">· Founder, Crosslore</span></p>
+          <a href="tel:+918669174054" className="text-soft hover:text-ink hover:underline">Phone: +91 86691 74054</a>
+          <a href="mailto:agarwalvaibhav2801@gmail.com" className="text-soft hover:text-ink hover:underline">Email: agarwalvaibhav2801@gmail.com</a>
+          <a href="/about" className="mt-1 font-semibold underline">About the founder ↗</a>
+        </div>
+      </div></div>
       <div className="mx-auto grid max-w-[1180px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_repeat(4,1fr)]">
         <div><Logo /><p className="mt-3 max-w-xs text-sm leading-6 text-soft">A professional network for people in every kind of work, in every field, to meet, learn and build together.</p></div>
         {cols.map((c) => (
