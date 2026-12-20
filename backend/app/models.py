@@ -772,3 +772,14 @@ class PortfolioImage(Base):
     content_type: Mapped[str] = mapped_column(String(30), nullable=False)
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProfessionalActivityMetric(Base):
+    """Privacy-conscious active usage aggregates; no keystrokes, message bodies or URLs."""
+    __tablename__ = "professional_activity_metrics"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    activity_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    section: Mapped[str] = mapped_column(String(60), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

@@ -4,6 +4,7 @@ import AppHeader from "@/components/AppHeader";
 import { api, getToken } from "@/lib/api";
 
 type Daily = { date: string; views: number };
+type Activity = {website_seconds_7d:number;website_seconds_30d:number;website_seconds_total:number;call_seconds_7d:number;call_seconds_30d:number;call_seconds_total:number;call_sessions_30d:number;sections_30d:{name:string;seconds:number}[];tracked_since:string|null};
 type Data = {
   completeness: { score: number; level: string; items: { label: string; weight: number; done: boolean; href: string }[] };
   views: { total: number; last_7_days: number; last_30_days: number; previous_30_days: number; daily: Daily[] };
@@ -16,6 +17,7 @@ type Data = {
 };
 
 const card = "rounded-2xl border border-line bg-surface p-5";
+const fmt=(n:number)=>{const h=Math.floor(n/3600),m=Math.floor((n%3600)/60);return h?`${h}h ${m}m`:`${m}m`;};
 
 function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return <div className="rounded-xl border border-line bg-surface-2 p-4"><p className="text-xs font-medium text-muted">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p>{hint && <p className="mt-0.5 text-[11px] text-muted">{hint}</p>}</div>;
@@ -43,9 +45,11 @@ function Chart({ daily }: { daily: Daily[] }) {
 export default function AnalyticsPage() {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const [activity,setActivity]=useState<Activity|null>(null);
   useEffect(() => {
     if (!getToken()) { setError("Sign in to see your profile analytics."); return; }
     api<Data>("/insights/profile").then(setD).catch((e) => setError(e instanceof Error ? e.message : "Could not load analytics."));
+    api<Activity>("/insights/activity").then(setActivity).catch(()=>{});
   }, []);
   const trend = d ? d.views.last_30_days - d.views.previous_30_days : 0;
   return <><AppHeader /><main className="min-h-screen px-4 pb-24 pt-8 text-ink"><div className="mx-auto max-w-5xl">
@@ -63,6 +67,8 @@ export default function AnalyticsPage() {
           <Stat label="Followers" value={d.network.followers} hint={`${d.network.following} following`} />
         </div></section>
       </div>
+      <section className={card+" mt-4"}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-semibold">Professional activity</h2><p className="mt-1 text-xs text-muted">Active time on Crosslore and time spent in calls. Background tabs are excluded.</p></div><span className="rounded-full border border-line bg-surface-2 px-3 py-1 text-[11px] text-muted">Personal analytics · private</span></div>
+        {activity?<><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Stat label="Website time · 7 days" value={fmt(activity.website_seconds_7d)}/><Stat label="Website time · 30 days" value={fmt(activity.website_seconds_30d)}/><Stat label="Call time · 30 days" value={fmt(activity.call_seconds_30d)}/><Stat label="Call sessions · 30 days" value={activity.call_sessions_30d}/></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-line bg-surface-2 p-4"><p className="text-xs text-muted">Total tracked website time</p><p className="mt-1 text-xl font-bold">{fmt(activity.website_seconds_total)}</p></div><div className="rounded-xl border border-line bg-surface-2 p-4"><p className="text-xs text-muted">Total tracked call time</p><p className="mt-1 text-xl font-bold">{fmt(activity.call_seconds_total)}</p></div></div><h3 className="mt-5 text-xs font-semibold text-soft">Where your time goes · last 30 days</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{activity.sections_30d.map(x=><div key={x.name} className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-xs"><span>{x.name}</span><b>{fmt(x.seconds)}</b></div>)}</div><p className="mt-3 text-[11px] text-muted">Tracking starts after deployment. It records active foreground time only, not message contents, keystrokes or other people’s activity.</p></>:<p className="mt-3 text-sm text-muted">Activity stats will appear after the tracker is deployed and you use Crosslore.</p>}</section>
       <section className={card + " mt-4"}><h2 className="text-sm font-semibold">Profile views, last 30 days</h2><div className="mt-3"><Chart daily={d.views.daily} /></div><p className="mt-1 text-xs text-muted">{d.views.total} views in total. Repeat views from one person within a day count once.</p></section>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <section className={card}><h2 className="text-sm font-semibold">Who is viewing you: industries</h2><div className="mt-4"><Bars rows={d.audience.industries} /></div><h3 className="mt-5 text-sm font-semibold">Roles</h3><div className="mt-3"><Bars rows={d.audience.roles} /></div></section>
