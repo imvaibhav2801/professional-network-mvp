@@ -6,6 +6,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const publicRoutes = [
     "",
     "/about",
+    "/insights",
+    "/insights/build-a-professional-portfolio-as-a-student",
+    "/insights/find-cross-disciplinary-collaborators",
+    "/insights/make-a-freelance-profile-useful-to-clients",
+    "/insights/turn-online-networking-into-real-conversations",
+    "/insights/evaluate-online-opportunities-and-competitions",
     "/privacy",
     "/terms",
     "/contact",
