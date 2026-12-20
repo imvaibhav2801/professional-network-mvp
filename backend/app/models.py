@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import Float, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
@@ -24,6 +24,9 @@ class Profile(Base):
     industry: Mapped[str] = mapped_column(String(80), default="")
     role: Mapped[str] = mapped_column(String(100), default="")
     location: Mapped[str] = mapped_column(String(120), default="")
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nearby_discovery_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     skills: Mapped[str] = mapped_column(Text, default="[]")
     interests: Mapped[str] = mapped_column(Text, default="[]")
     collaboration_goals: Mapped[str] = mapped_column(Text, default="[]")
