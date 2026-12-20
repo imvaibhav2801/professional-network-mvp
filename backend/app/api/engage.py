@@ -110,6 +110,17 @@ class MentorIn(BaseModel):
     proposed_at:str=Field(default="",max_length=60)
     duration_minutes:int=Field(default=30,ge=15,le=120)
 
+@router.get("/mentors")
+def mentor_directory(q:str=Query(default="",max_length=100),user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    rows=db.scalars(select(Profile).where(Profile.user_id!=user.id).order_by(Profile.updated_at.desc()).limit(200)).all()
+    needle=q.strip().lower()
+    out=[]
+    for p in rows:
+        blob=" ".join([p.display_name,p.headline,p.industry,p.role,p.location,p.about]).lower()
+        if needle and needle not in blob: continue
+        out.append({"user_id":p.user_id,"profile_id":p.id,"name":p.display_name,"headline":p.headline,"industry":p.industry,"location":p.location})
+    return out[:50]
+
 @router.get("/mentor-sessions")
 def mentor_sessions(user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     rows=db.scalars(select(MentorSession).where((MentorSession.mentor_id==user.id)|(MentorSession.requester_id==user.id)).order_by(MentorSession.created_at.desc()).limit(100)).all()
