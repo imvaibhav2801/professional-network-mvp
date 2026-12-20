@@ -733,3 +733,42 @@ class CoursePartnershipLead(Base):
     status: Mapped[str] = mapped_column(String(24), default="new", index=True)
     internal_note: Mapped[str] = mapped_column(String(1200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class GigRequest(Base):
+    """A one-off job someone wants done (a photographer, an electrician, a tutor...)."""
+    __tablename__ = "gig_requests"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    poster_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(80), default="Other", index=True)
+    location: Mapped[str] = mapped_column(String(120), default="")
+    mode: Mapped[str] = mapped_column(String(12), default="either")  # on_site | remote | either
+    budget: Mapped[str] = mapped_column(String(80), default="")
+    when_needed: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(12), default="open", index=True)  # open | closed | filled
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class GigResponse(Base):
+    __tablename__ = "gig_responses"
+    __table_args__ = (UniqueConstraint("gig_id", "pro_id", name="uq_gig_response"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gig_id: Mapped[int] = mapped_column(ForeignKey("gig_requests.id", ondelete="CASCADE"), index=True)
+    pro_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    message: Mapped[str] = mapped_column(String(1500), default="")
+    quote: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(12), default="sent")  # sent | shortlisted | hired | declined
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PortfolioImage(Base):
+    """Photos of a person's work, shown as a gallery on their profile."""
+    __tablename__ = "portfolio_images"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    caption: Mapped[str] = mapped_column(String(200), default="")
+    content_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
