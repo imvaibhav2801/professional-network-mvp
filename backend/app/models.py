@@ -1010,3 +1010,14 @@ class TwoFactor(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     backup_hashes: Mapped[str] = mapped_column(Text, default="[]", nullable=False)  # JSON list of sha256 hex digests
     enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PushSubscription(Base):
+    """One browser or installed-app endpoint a member has allowed notifications on."""
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(600), unique=True, nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(200), nullable=False)
+    auth: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

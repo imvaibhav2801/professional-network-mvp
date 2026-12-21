@@ -4,6 +4,7 @@ import AppHeader from "@/components/AppHeader";
 import Avatar from "@/components/Avatar";
 import { api, getToken } from "@/lib/api";
 import TwoFactorCard from "@/components/TwoFactorCard";
+import PushToggle from "@/components/PushToggle";
 
 type Settings = { profile_visibility: "public" | "members"; private_mode: boolean; email_notifications: boolean; open_to: string[]; open_note: string; open_to_choices: string[] };
 
@@ -174,6 +175,7 @@ export default function SettingsPage() {
           </form>
         </Card>}
 
+        {s && <Card title="Notifications on this device"><PushToggle /></Card>}
         {s && <Card title="Two-step login"><TwoFactorCard /></Card>}
         {s && <Card title="Security centre">
           <p className="text-xs text-muted">Review devices currently signed in to your Crosslore account. Signing out a device revokes its session immediately.</p>

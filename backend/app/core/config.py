@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     admin_secret: str = ""
     # Comma-separated account emails allowed to use the /admin moderation and metrics tools.
     admin_emails: str = ""
+    # Web push (installed-app notifications). Generate with: python scripts/generate_vapid.py. Empty disables push.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:agarwalvaibhav2801@gmail.com"
     redis_url: str = ""
     jitsi_domain: str = "meet.jit.si"
 

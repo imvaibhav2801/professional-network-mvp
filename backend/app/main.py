@@ -30,6 +30,8 @@ from app.api.engage_plus import router as engage_plus_router
 from app.api.public import router as public_router
 from app.api.admin import router as admin_router
 from app.api.reviews import router as reviews_router
+from app.api.push import router as push_router
+from app.services import push as push_service
 from app.api.twofa import router as twofa_router
 from app.api.data_rights import router as data_rights_router
 from app.api.scheduling import router as scheduling_router
@@ -78,6 +80,8 @@ app.include_router(engage_plus_router, prefix=settings.api_v1_prefix)
 app.include_router(public_router, prefix=settings.api_v1_prefix)
 app.include_router(admin_router, prefix=settings.api_v1_prefix)
 app.include_router(reviews_router, prefix=settings.api_v1_prefix)
+app.include_router(push_router, prefix=settings.api_v1_prefix)
+push_service.register_hooks()
 app.include_router(twofa_router, prefix=settings.api_v1_prefix)
 app.include_router(data_rights_router, prefix=settings.api_v1_prefix)
 app.include_router(scheduling_router, prefix=settings.api_v1_prefix)
