@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { PendingReviews } from "@/components/Reviews";
 import AppHeader from "@/components/AppHeader";
 import { api, getToken } from "@/lib/api";
 
@@ -71,6 +72,7 @@ export default function GigsPage() {
   return <><AppHeader /><main className="min-h-screen px-4 pb-24 pt-8 text-ink"><div className="mx-auto max-w-3xl">
     <h1 className="text-3xl font-bold">Hire a pro</h1>
     <p className="mt-1 text-sm text-muted">One-off jobs for photographers, musicians, electricians, tutors, designers, cooks and more. Post what you need, or find work that fits your skills.</p>
+    <div className="mt-5"><PendingReviews /></div>
     <div className="cl-tabs mt-5" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="cl-tab">{l}</button>)}</div>
     {needAuth}
     {tab === "find" && <div role="tabpanel">

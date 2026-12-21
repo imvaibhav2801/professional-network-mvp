@@ -977,3 +977,36 @@ class ModerationLog(Base):
     target_id: Mapped[int] = mapped_column(Integer, nullable=False)
     note: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Review(Base):
+    """A rating left after a hired job (both ways) or a mentor session (mentee reviews mentor)."""
+    __tablename__ = "reviews"
+    __table_args__ = (UniqueConstraint("reviewer_id", "kind", "ref_id", name="uq_review_once"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # gig | mentor
+    ref_id: Mapped[int] = mapped_column(Integer, nullable=False)  # GigResponse.id or MentorSession.id
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    body: Mapped[str] = mapped_column(String(800), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MentorSlot(Base):
+    __tablename__ = "mentor_slots"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("mentor_sessions.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TwoFactor(Base):
+    __tablename__ = "two_factor"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    secret: Mapped[str] = mapped_column(String(64), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    backup_hashes: Mapped[str] = mapped_column(Text, default="[]", nullable=False)  # JSON list of sha256 hex digests
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

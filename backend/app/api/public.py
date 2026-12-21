@@ -33,6 +33,15 @@ def stats(db: Session = Depends(get_db)):
     return data
 
 
+@router.get("/profiles")
+def public_profiles(db: Session = Depends(get_db)):
+    """IDs of profiles that are visible to logged-out visitors and have enough content to be worth indexing (for the sitemap)."""
+    from app.services.visibility import members_only_ids
+    hidden = members_only_ids(db)
+    rows = db.scalars(select(Profile).where((Profile.headline != "") | (Profile.about != "")).order_by(Profile.id).limit(5000)).all()
+    return [{"id": p.id} for p in rows if p.user_id not in hidden]
+
+
 class InquiryIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)

@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"register" | "login">("register");
   const [name, setName] = useState("");
   const [accountPath,setAccountPath]=useState("");
+  const [otp, setOtp] = useState(""), [needOtp, setNeedOtp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -78,10 +79,13 @@ export default function LoginPage() {
       const response = await fetch(`${API}/api/v1/auth/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "register" ? { display_name: name, email, password } : { email, password }),
+        body: JSON.stringify(mode === "register" ? { display_name: name, email, password } : { email, password, ...(needOtp ? { otp } : {}) }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+      if (!response.ok) {
+        if (data.detail === "two_factor_required") { setNeedOtp(true); setMessage("Enter the 6-digit code from your authenticator app, or a backup code."); setBusy(false); return; }
+        throw new Error(data.detail || "Something went wrong. Please try again.");
+      }
       localStorage.setItem("crosslore_token", data.access_token);
       if(mode==="register" && accountPath) localStorage.setItem("crosslore_signup_type",accountPath);
       await finish(data.access_token);
@@ -110,6 +114,7 @@ export default function LoginPage() {
             {mode === "register" && <label className="block text-sm font-medium">I am joining Crosslore as<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Choose your category</option>{accountPaths.map(x=><option key={x}>{x}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">You can add multiple roles and interests after creating your account.</span></label>}
             <label className="block text-sm font-medium">Email address<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
             <label className="block text-sm font-medium">Password<span className="relative mt-1.5 block"><input required minLength={8} type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="w-full rounded-lg border border-line py-2.5 pl-3 pr-16 outline-none focus:border-blue-400" placeholder={mode === "register" ? "At least 8 characters" : "Your password"} /><button type="button" onClick={() => setShowPassword(v => !v)} aria-pressed={showPassword} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-accent-ink">{showPassword ? "Hide" : "Show"}</button></span></label>
+          {mode === "login" && needOtp && <label className="mt-4 block text-sm font-medium">Authentication code<input required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={12} value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456 or backup code" className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-3 text-sm" /></label>}
             <button disabled={busy} style={mode === "login" ? { backgroundColor: "#050505", backgroundImage: "none", color: "#ffffff" } : undefined} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
           {mode === "login" && <a href="/forgot-password" className="mt-3 block text-center text-xs font-semibold text-accent-ink underline">Forgot your password?</a>}

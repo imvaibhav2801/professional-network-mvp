@@ -7,7 +7,7 @@ from app.core import ratelimit
 from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db import get_db
-from app.models import Invite, Notification, Profile, ProfileMeta, Referral, User
+from app.models import TwoFactor, Invite, Notification, Profile, ProfileMeta, Referral, User
 from app.schemas.auth import LoginInput, RegisterInput, TokenOutput, UserOutput
 from app.services.email import send_email
 from app.services.extras import issue_token
@@ -54,6 +54,13 @@ def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="This account has been suspended. Contact support if you think this is a mistake.")
+    tf = db.get(TwoFactor, user.id)
+    if tf and tf.enabled:
+        if not payload.otp:
+            raise HTTPException(status_code=401, detail="two_factor_required")
+        from app.api.twofa import check_second_factor
+        if not check_second_factor(db, tf, payload.otp):
+            raise HTTPException(status_code=401, detail="That authentication code is not right.")
     token = issue_session(db, user.id, request)
     db.commit()
     return TokenOutput(access_token=token)

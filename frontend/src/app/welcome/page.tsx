@@ -23,11 +23,12 @@ export default function WelcomePage() {
     ["Introduce yourself", "Write your first post: what you do and what you're looking for.", "/", false],
     ["Join a room or group", "Collaborate on a project, or find a study group.", "/engage", false],
     ["Ask or offer help", "Post a question, or offer your skills to the network.", "/ask", false],
+    ["Invite someone you know", "A network is better with people you trust in it.", "/invite", false],
   ];
   return <main className="cl-page min-h-screen bg-transparent text-ink"><AppHeader />
     <div className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="text-3xl font-semibold tracking-tight">Welcome to Crosslore</h1>
-      <p className="mt-2 text-soft">Five quick steps to get value on day one. You can do them in any order and skip any.</p>
+      <p className="mt-2 text-soft">Six quick steps to get value on day one. You can do them in any order and skip any.</p>
       <ol className="mt-7 space-y-3">{steps.map(([t, d, href, done], i) => (
         <li key={t} className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
           <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-ink text-[#f4ff3c]" : "bg-[#f4ff3c] text-ink"}`}>{done ? "✓" : i + 1}</span>

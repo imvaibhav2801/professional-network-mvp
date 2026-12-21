@@ -21,6 +21,12 @@ from app.models import (CollaborationRoom, CollaborationRoomMember, ConnectionRe
 from app.services.email import send_email
 from app.services.visibility import blocked_ids
 
+
+def _review_summary(db, user_id):
+    from app.api.reviews import summary
+    return summary(db, user_id)
+
+
 router = APIRouter(prefix="/engage", tags=["Crosslore engagement"])
 
 
@@ -285,7 +291,7 @@ def _mentor_json(db: Session, m: MentorProfile, viewer: User | None) -> dict:
     wants = {x.lower() for x in (_list(viewer.profile.interests) + _list(viewer.profile.collaboration_goals) if viewer and viewer.profile else [])}
     overlap = [t for t in topics if t.lower() in wants or any(w in t.lower() for w in wants if len(w) > 3)]
     return {"user_id": m.user_id, "profile_id": p.id if p else None, "name": p.display_name if p else "Member", "headline": p.headline if p else "", "industry": p.industry if p else "",
-            "topics": topics, "bio": m.bio, "availability": m.availability, "active": m.active, "matches_you": overlap[:3]}
+            "topics": topics, "bio": m.bio, "availability": m.availability, "active": m.active, "matches_you": overlap[:3], "rating": _review_summary(db, m.user_id)}
 
 
 @router.get("/mentor-profile")

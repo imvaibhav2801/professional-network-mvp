@@ -27,6 +27,7 @@ class RegisterInput(BaseModel):
 class LoginInput(BaseModel):
     email: str
     password: str
+    otp: str | None = None
 
 class TokenOutput(BaseModel):
     access_token: str

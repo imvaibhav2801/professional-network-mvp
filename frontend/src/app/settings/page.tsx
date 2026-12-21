@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import Avatar from "@/components/Avatar";
 import { api, getToken } from "@/lib/api";
+import TwoFactorCard from "@/components/TwoFactorCard";
 
 type Settings = { profile_visibility: "public" | "members"; private_mode: boolean; email_notifications: boolean; open_to: string[]; open_note: string; open_to_choices: string[] };
 
@@ -106,7 +107,7 @@ export default function SettingsPage() {
   async function unblock(id: number) { try { await api(`/safety/block/${id}`, { method: "DELETE" }); setBlocks((v) => v.filter((b) => b.user_id !== id)); } catch (e) { setErr(e instanceof Error ? e.message : "Could not unblock."); } }
   async function exportData() {
     try {
-      const d = await api("/account/export");
+      const d = await api("/account-data/export");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
       a.download = "crosslore-data.json"; a.click();
@@ -115,7 +116,7 @@ export default function SettingsPage() {
   async function deleteAccount(e: React.FormEvent) {
     e.preventDefault(); setErr("");
     try {
-      await api("/account/delete", { method: "POST", body: { password: del.password, confirm: del.confirm } });
+      await api("/account-data/delete", { method: "POST", body: { password: del.password, confirm: del.confirm } });
       try { localStorage.removeItem("crosslore_token"); } catch { /* ignore */ }
       window.location.href = "/";
     } catch (x) { setErr(x instanceof Error ? x.message : "Could not delete account."); }
@@ -173,6 +174,7 @@ export default function SettingsPage() {
           </form>
         </Card>}
 
+        {s && <Card title="Two-step login"><TwoFactorCard /></Card>}
         {s && <Card title="Security centre">
           <p className="text-xs text-muted">Review devices currently signed in to your Crosslore account. Signing out a device revokes its session immediately.</p>
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">{sessions.length} active session{sessions.length===1?"":"s"}</span><button onClick={revokeOthers} disabled={!sessions.some((x)=>!x.is_current)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-40">Sign out all other devices</button></div>

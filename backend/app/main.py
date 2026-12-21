@@ -29,6 +29,10 @@ from app.api.engage import router as engage_router
 from app.api.engage_plus import router as engage_plus_router
 from app.api.public import router as public_router
 from app.api.admin import router as admin_router
+from app.api.reviews import router as reviews_router
+from app.api.twofa import router as twofa_router
+from app.api.data_rights import router as data_rights_router
+from app.api.scheduling import router as scheduling_router
 from app.api.insights import router as insights_router
 from app.api.learning import router as learning_router
 import app.models  # noqa: F401 - registers ORM models with Base.metadata
@@ -73,6 +77,10 @@ app.include_router(engage_router, prefix=settings.api_v1_prefix)
 app.include_router(engage_plus_router, prefix=settings.api_v1_prefix)
 app.include_router(public_router, prefix=settings.api_v1_prefix)
 app.include_router(admin_router, prefix=settings.api_v1_prefix)
+app.include_router(reviews_router, prefix=settings.api_v1_prefix)
+app.include_router(twofa_router, prefix=settings.api_v1_prefix)
+app.include_router(data_rights_router, prefix=settings.api_v1_prefix)
+app.include_router(scheduling_router, prefix=settings.api_v1_prefix)
 
 @app.on_event("startup")
 def create_tables():
