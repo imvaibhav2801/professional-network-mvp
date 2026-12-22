@@ -1,28 +1,19 @@
+"""Durable transactional email enqueueing. Delivery is handled by app.workers.email_worker."""
 import logging
-import smtplib
-from email.message import EmailMessage
-from app.core.config import settings
+from app.db import SessionLocal
+from app.models import EmailOutbox
 
 log = logging.getLogger("crosslore.email")
 
 def send_email(to: str, subject: str, body: str) -> bool:
-    """Send a plain-text email. Returns False when SMTP is not configured or sending fails.
-    Message bodies contain one-time links, so they are never logged."""
-    if not settings.smtp_host:
-        log.info("Email not sent because SMTP is not configured: %s", subject)
+    """Queue email durably; True means accepted into the database outbox, not delivered."""
+    if not to or not subject or not body:
         return False
-    message = EmailMessage()
-    message["From"] = settings.smtp_from
-    message["To"] = to
-    message["Subject"] = subject
-    message.set_content(body)
     try:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
-            smtp.starttls()
-            if settings.smtp_user:
-                smtp.login(settings.smtp_user, settings.smtp_password)
-            smtp.send_message(message)
+        with SessionLocal() as db:
+            db.add(EmailOutbox(recipient=to[:255], subject=subject[:255], body=body, status="pending"))
+            db.commit()
         return True
-    except Exception:  # network or credential problems must not break the request
-        log.exception("Could not send email: %s", subject)
+    except Exception:
+        log.exception("Could not enqueue email")
         return False
