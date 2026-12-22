@@ -187,7 +187,15 @@ async def send_message(other_user_id: int, payload: dict = Body(...), user: User
     db.add(item); notify(db, other_user_id, "message", "You received a new message.")
     award_points(db, user.id, f"conversation:first:{min(user.id, other_user_id)}:{max(user.id, other_user_id)}", 5, "Started a professional conversation")
     db.commit(); db.refresh(item)
-    await direct_message_hub.publish(other_user_id, {"type": "message", "id": item.id, "sender_id": user.id, "body": item.body, "created_at": item.created_at.isoformat()})
+    event = {"type": "message", "id": item.id, "sender_id": user.id, "body": item.body, "created_at": item.created_at.isoformat()}
+    if settings.redis_url:
+        redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+        try:
+            await redis_client.publish(f"crosslore:dm:{other_user_id}", json.dumps(event))
+        finally:
+            await redis_client.aclose()
+    else:
+        await direct_message_hub.publish(other_user_id, event)
     return {"id": item.id, "body": item.body, "created_at": item.created_at}
 
 
@@ -209,19 +217,42 @@ async def direct_messages_socket(websocket: WebSocket, token: str = Query(...)):
             if not account or not account.is_active or not session or session.user_id != user_id or session.revoked_at is not None:
                 await websocket.close(code=4401)
                 return
-        await direct_message_hub.connect(user_id, websocket)
-        while True:
-            try:
-                await asyncio.wait_for(websocket.receive_text(), timeout=30)
-            except asyncio.TimeoutError:
-                with SessionLocal() as db:
-                    session = db.get(SecuritySession, session_id)
-                    account = db.get(User, user_id)
-                    if not account or not account.is_active or not session or session.revoked_at is not None:
-                        await websocket.close(code=4401)
-                        return
-                    session.last_seen_at = datetime.now(timezone.utc)
-                    db.commit()
+        redis_client = None
+        pubsub = None
+        listener_task = None
+        if settings.redis_url:
+            redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+            pubsub = redis_client.pubsub()
+            await pubsub.subscribe(f"crosslore:dm:{user_id}")
+            async def relay_events():
+                async for event in pubsub.listen():
+                    if event.get("type") == "message":
+                        await websocket.send_text(event["data"])
+            listener_task = asyncio.create_task(relay_events())
+        else:
+            await direct_message_hub.connect(user_id, websocket)
+        try:
+            while True:
+                try:
+                    await asyncio.wait_for(websocket.receive_text(), timeout=30)
+                except asyncio.TimeoutError:
+                    with SessionLocal() as db:
+                        session = db.get(SecuritySession, session_id)
+                        account = db.get(User, user_id)
+                        if not account or not account.is_active or not session or session.revoked_at is not None:
+                            await websocket.close(code=4401)
+                            return
+                        session.last_seen_at = datetime.now(timezone.utc)
+                        db.commit()
+        finally:
+            if listener_task:
+                listener_task.cancel()
+                try: await listener_task
+                except asyncio.CancelledError: pass
+            if pubsub:
+                await pubsub.aclose()
+            if redis_client:
+                await redis_client.aclose()
     except WebSocketDisconnect:
         pass
     except Exception:
