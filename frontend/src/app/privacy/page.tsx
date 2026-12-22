@@ -1,10 +1,12 @@
 import InfoPage from "@/components/InfoPage";
 import type { Metadata } from "next";
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://crosslore.vercel.app").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: "Privacy Policy | Crosslore",
   description: "Learn what information Crosslore collects, how it is used, who can see it, and the choices available to members.",
-  alternates: { canonical: "https://crosslore.vercel.app/privacy" },
+  alternates: { canonical: `${siteUrl}/privacy` },
 };
 
 export default function Privacy() {
