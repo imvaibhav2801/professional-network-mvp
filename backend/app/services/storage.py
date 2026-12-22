@@ -25,7 +25,7 @@ def upload_object(key: str, body: BinaryIO, content_type: str) -> str:
         raise ValueError("Invalid object key")
     try:
         _client().upload_fileobj(body, settings.object_storage_bucket, key,
-            ExtraArgs={"ContentType": content_type, "ServerSideEncryption": "AES256"})
+            ExtraArgs={"ContentType": content_type})
         return key
     except (BotoCoreError, ClientError) as exc:
         raise RuntimeError("Object storage upload failed") from exc
