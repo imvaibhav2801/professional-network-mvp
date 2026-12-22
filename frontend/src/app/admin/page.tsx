@@ -6,7 +6,7 @@ import { api, getToken } from "@/lib/api";
 type Check = { key: string; ok: boolean; label: string; detail: string };
 type Overview = { metrics: Record<string, number>; signups_14d: { day: string; count: number }[]; definitions: Record<string, string>; checks: Check[] };
 type Rep = { id: number; reason: string; details: string; created_at: string; reporter: string; reported: { user_id: number; name: string; suspended: boolean; other_reports: number }; action: { status: string; note: string } | null };
-const tabs = [["overview", "Overview"], ["retention", "Retention"], ["reports", "Reports"], ["content", "Content"], ["members", "Members"], ["inquiries", "Investor enquiries"], ["log", "Audit log"]] as const;
+const tabs = [["overview", "Overview"], ["retention", "Retention"], ["payments", "Payments"], ["reports", "Reports"], ["content", "Content"], ["members", "Members"], ["inquiries", "Investor enquiries"], ["log", "Audit log"]] as const;
 const box = "rounded-2xl border border-line bg-surface p-5 shadow-sm";
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 const when = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z").toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -14,13 +14,14 @@ const LABELS: Record<string, string> = { members: "Members", new_7d: "New this w
 
 export default function AdminPage() {
   const [ok, setOk] = useState<boolean | null>(null), [tab, setTab] = useState<(typeof tabs)[number][0]>("overview"), [msg, setMsg] = useState("");
-  const [ret, setRet] = useState<any>(null), [ov, setOv] = useState<Overview | null>(null), [reps, setReps] = useState<Rep[]>([]), [repFilter, setRepFilter] = useState("open"), [posts, setPosts] = useState<any[]>([]), [users, setUsers] = useState<any[]>([]), [inq, setInq] = useState<any[]>([]), [log, setLog] = useState<any[]>([]), [q, setQ] = useState("");
+  const [ret, setRet] = useState<any>(null), [led, setLed] = useState<any>(null), [ov, setOv] = useState<Overview | null>(null), [reps, setReps] = useState<Rep[]>([]), [repFilter, setRepFilter] = useState("open"), [posts, setPosts] = useState<any[]>([]), [users, setUsers] = useState<any[]>([]), [inq, setInq] = useState<any[]>([]), [log, setLog] = useState<any[]>([]), [q, setQ] = useState("");
   useEffect(() => { if (!getToken()) { setOk(false); return; } api<{ is_admin: boolean }>("/admin/me").then((d) => setOk(d.is_admin)).catch(() => setOk(false)); }, []);
   const load = useCallback(() => {
     if (!ok) return;
     const run = (p: Promise<any>, set: (v: any) => void) => p.then(set).catch((e) => setMsg(e instanceof Error ? e.message : "Could not load."));
     if (tab === "overview") run(api("/admin/overview"), setOv);
     if (tab === "retention") run(api("/admin/retention?weeks=8"), setRet);
+    if (tab === "payments") run(api("/payments/admin/ledger"), setLed);
     if (tab === "reports") run(api(`/admin/reports?status=${repFilter}`), setReps);
     if (tab === "content") run(api(`/admin/posts?q=${encodeURIComponent(q)}`), setPosts);
     if (tab === "members") run(api(`/admin/users?q=${encodeURIComponent(q)}`), setUsers);
@@ -58,6 +59,14 @@ export default function AdminPage() {
                 return <td key={i} title={`${w.active} of ${c.size} active${w.partial ? " (week in progress)" : ""}`} className="rounded py-2 font-semibold tabular-nums" style={{ background: `rgba(11,11,11,${0.08 + (w.pct / 100) * 0.82})`, color: w.pct > 45 ? "#fff" : "#0b0b0b", opacity: w.partial ? 0.6 : 1 }}>{w.pct}%</td>; })}</tr>)}</tbody></table></div>
           <p className="mt-4 text-xs text-muted">{ret.definition}</p></section>
       </div>}
+
+      {tab === "payments" && led && <section className="mt-5 rounded-2xl border border-line bg-surface p-5">
+        <h2 className="font-semibold">Payments</h2>
+        <p className="mt-1 text-2xl font-semibold tabular-nums">₹{led.total_collected.toLocaleString("en-IN")} <span className="text-sm font-normal text-muted">collected</span></p>
+        <p className="mt-1 text-xs text-muted">{led.payout_note}</p>
+        <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-muted"><th className="py-2 pr-3">Paid by</th><th className="pr-3">For</th><th className="pr-3">Mentor to pay out</th><th className="pr-3">Amount</th><th className="pr-3">Status</th><th>Razorpay id</th></tr></thead>
+          <tbody>{led.payments.map((p: any) => <tr key={p.id} className="border-t border-line"><td className="py-2 pr-3 font-semibold">{p.who}</td><td className="pr-3">{p.purpose === "plan" ? p.detail + " plan" : p.detail}</td><td className="pr-3">{p.mentor || "–"}</td><td className="pr-3 tabular-nums">₹{p.amount}</td><td className={"pr-3 font-semibold " + (p.status === "needs_refund" ? "text-rose-700" : "")}>{p.status === "needs_refund" ? "Needs refund" : "Paid"}</td><td className="font-mono">{p.payment_id}</td></tr>)}</tbody></table>
+          {!led.payments.length && <p className="py-6 text-center text-sm text-muted">No payments yet.</p>}</div></section>}
 
       {tab === "reports" && <section className="mt-5"><div className="cl-tabs" role="tablist">{["open", "handled", "all"].map((k) => <button key={k} role="tab" aria-selected={repFilter === k} onClick={() => setRepFilter(k)} className="cl-tab capitalize">{k}</button>)}</div>
         <ul className="mt-4 space-y-3">{reps.map((r) => <li key={r.id} className={box}><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm"><b>{r.reported.name}</b> reported by {r.reporter} <span className="text-muted">· {when(r.created_at)}</span></p><p className="mt-1 text-sm font-medium">{r.reason}</p>{r.details && <p className="mt-1 text-sm text-soft">{r.details}</p>}<p className="mt-1 text-xs text-muted">{r.reported.other_reports} report{r.reported.other_reports === 1 ? "" : "s"} against this member{r.reported.suspended ? " · currently suspended" : ""}</p></div>

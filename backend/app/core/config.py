@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:agarwalvaibhav2801@gmail.com"
+    # Razorpay payments. Empty key id/secret disables checkout (the site then shows the waitlist instead).
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
     redis_url: str = ""
     jitsi_domain: str = "meet.jit.si"
 

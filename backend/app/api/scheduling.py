@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import MentorProfile, MentorSession, MentorSlot, Notification, Profile, User
+from app.models import MentorProfile, MentorRate, MentorSession, MentorSlot, Notification, Profile, User
 from app.services.visibility import blocked_ids
 
 router = APIRouter(prefix="/engage", tags=["scheduling"])
@@ -77,7 +77,9 @@ def open_slots(mentor_id: int, user: User = Depends(get_current_user), db: Sessi
         raise HTTPException(404, "Mentor not found.")
     now = datetime.now(timezone.utc)
     rows = db.scalars(select(MentorSlot).where(MentorSlot.mentor_id == mentor_id, MentorSlot.session_id.is_(None)).order_by(MentorSlot.starts_at)).all()
-    return [_slot(s) for s in rows if _aware(s.starts_at) > now][:40]
+    rate = db.get(MentorRate, mentor_id)
+    price = rate.price_inr if rate else 0
+    return [{**_slot(s), "price_inr": price} for s in rows if _aware(s.starts_at) > now][:40]
 
 
 class BookIn(BaseModel):
@@ -85,8 +87,8 @@ class BookIn(BaseModel):
     message: str = Field(default="", max_length=1000)
 
 
-@router.post("/slots/{slot_id}/book", status_code=201)
-def book(slot_id: int, body: BookIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_booking(db: Session, user: User, slot_id: int, topic: str, message: str = "") -> dict:
+    """Book a slot for `user`. Raises HTTPException when it can't be done; commits on success."""
     s = db.get(MentorSlot, slot_id)
     if not s or _aware(s.starts_at) <= datetime.now(timezone.utc):
         raise HTTPException(404, "That time is no longer available.")
@@ -94,7 +96,7 @@ def book(slot_id: int, body: BookIn, user: User = Depends(get_current_user), db:
         raise HTTPException(422, "You can't book your own time.")
     if s.mentor_id in blocked_ids(db, user.id):
         raise HTTPException(404, "That time is no longer available.")
-    session = MentorSession(mentor_id=s.mentor_id, requester_id=user.id, topic=body.topic.strip(), message=body.message.strip(),
+    session = MentorSession(mentor_id=s.mentor_id, requester_id=user.id, topic=topic.strip(), message=message.strip(),
                             proposed_at=_aware(s.starts_at).isoformat(), duration_minutes=s.duration_minutes, status="accepted")
     db.add(session)
     db.flush()
@@ -103,9 +105,19 @@ def book(slot_id: int, body: BookIn, user: User = Depends(get_current_user), db:
     if not claimed:
         db.rollback()
         raise HTTPException(409, "Someone just booked that time. Pick another.")
-    db.add(Notification(user_id=s.mentor_id, kind="mentor", message=f"{_name(db, user.id)} booked a session with you: “{body.topic[:60]}”."))
+    db.add(Notification(user_id=s.mentor_id, kind="mentor", message=f"{_name(db, user.id)} booked a session with you: “{topic[:60]}”."))
     db.commit()
     return {"session_id": session.id, "starts_at": _aware(s.starts_at).isoformat()}
+
+
+@router.post("/slots/{slot_id}/book", status_code=201)
+def book(slot_id: int, body: BookIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    s = db.get(MentorSlot, slot_id)
+    if s:
+        rate = db.get(MentorRate, s.mentor_id)
+        if rate and rate.price_inr > 0:
+            raise HTTPException(402, "This mentor charges for sessions. Pay to book this time.")
+    return create_booking(db, user, slot_id, body.topic, body.message)
 
 
 def _ics_escape(t: str) -> str:

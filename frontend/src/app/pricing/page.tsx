@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import SiteFooter from "@/components/SiteFooter";
+import { api, getToken } from "@/lib/api";
+import { pay, paymentsEnabled } from "@/lib/razorpay";
 
 type Plan = {
   name: string; audience: string; monthly: number; description: string;
@@ -21,6 +23,18 @@ function money(value: number) { return value === 0 ? "Free" : "₹" + value.toLo
 
 export default function PricingPage() {
   const [annual, setAnnual] = useState(false);
+  const [live, setLive] = useState(false), [busy, setBusy] = useState(""), [msg, setMsg] = useState(""), [current, setCurrent] = useState("");
+  useEffect(() => { paymentsEnabled().then(setLive); if (getToken()) api<{ plan: string }>("/payments/me").then((d) => setCurrent(d.plan)).catch(() => {}); }, []);
+  async function buy(plan: string) {
+    if (!getToken()) { window.location.href = "/login?next=/pricing"; return; }
+    setBusy(plan); setMsg("");
+    try {
+      const order = await api("/payments/plan/order", { method: "POST", body: { plan, period: annual ? "yearly" : "monthly" } });
+      await pay(order, `Crosslore ${plan} (${annual ? "yearly" : "monthly"})`);
+      setCurrent(plan); setMsg(`Payment received. Your ${plan} plan is active.`);
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Could not complete the payment."); }
+    setBusy("");
+  }
   const [audience, setAudience] = useState<"all" | "individual" | "business">("all");
   const visible = useMemo(() => plans.filter(p => audience === "all" || (audience === "individual" ? !p.business : !!p.business)), [audience]);
   return <div className="cl-page min-h-screen">
@@ -37,7 +51,7 @@ export default function PricingPage() {
             <button onClick={() => setAnnual(false)} className={`rounded-full px-4 py-2 text-sm font-semibold ${!annual ? "bg-white text-ink shadow-sm" : "text-soft"}`}>Monthly</button>
             <button onClick={() => setAnnual(true)} className={`rounded-full px-4 py-2 text-sm font-semibold ${annual ? "bg-white text-ink shadow-sm" : "text-soft"}`}>Yearly <span className="ml-1 text-[10px] font-bold text-emerald-700">2 months free*</span></button>
           </div>
-          <p className="mt-2 text-[11px] text-muted">*Illustrative annual billing; checkout is not enabled yet.</p>
+          <p className="mt-2 text-[11px] text-muted">{live ? "*Yearly is ten months' price for twelve. Payments are handled by Razorpay." : "*Illustrative annual billing; checkout is not enabled yet."}</p>{msg && <p role="status" className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-ink">{msg}</p>}
         </div>
       </section>
 
@@ -57,7 +71,9 @@ export default function PricingPage() {
             <p className="mt-2 min-h-[48px] text-sm leading-6 text-soft">{plan.description}</p>
             <div className="mt-6 flex items-baseline gap-1"><span className="text-4xl font-extrabold tracking-tight text-ink">{money(price)}</span>{plan.monthly>0&&<span className="text-sm text-muted">/{annual?"year":"month"}</span>}</div>
             {annual && plan.monthly>0 && <p className="mt-1 text-xs text-emerald-700">Equivalent to ₹{Math.round(price/12).toLocaleString("en-IN")}/month, billed annually</p>}
-            <a href={plan.monthly===0 ? "/login?mode=register" : plan.business ? "mailto:hello@crosslore.com?subject="+encodeURIComponent("Crosslore "+plan.name+" plan") : "mailto:hello@crosslore.com?subject="+encodeURIComponent("Crosslore "+plan.name+" early access")} className={`mt-6 inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-bold ${plan.badge ? "bg-accent-grad text-white shadow-md" : plan.monthly===0 ? "border border-line bg-surface-2 text-ink" : "border border-[#cdd2f6] bg-[#f4f4ff] text-[#4d58bd]"}`}>{plan.cta}</a>
+            {live && !plan.business && plan.monthly>0
+              ? <button type="button" disabled={!!busy || current===plan.name} onClick={() => buy(plan.name)} className={`mt-6 inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-bold ${plan.badge ? "bg-accent-grad text-white shadow-md" : plan.monthly===0 ? "border border-line bg-surface-2 text-ink" : "border border-[#cdd2f6] bg-[#f4f4ff] text-[#4d58bd]"}`+" disabled:opacity-60"}>{current===plan.name ? "Your current plan" : busy===plan.name ? "Opening payment…" : "Choose "+plan.name}</button>
+              :             <a href={plan.monthly===0 ? "/login?mode=register" : plan.business ? "mailto:hello@crosslore.com?subject="+encodeURIComponent("Crosslore "+plan.name+" plan") : "mailto:hello@crosslore.com?subject="+encodeURIComponent("Crosslore "+plan.name+" early access")} className={`mt-6 inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-bold ${plan.badge ? "bg-accent-grad text-white shadow-md" : plan.monthly===0 ? "border border-line bg-surface-2 text-ink" : "border border-[#cdd2f6] bg-[#f4f4ff] text-[#4d58bd]"}`}>{plan.cta}</a>}
             <div className="my-6 h-px bg-line"/>
             <p className="mb-3 text-xs font-bold uppercase tracking-[.1em] text-muted">What's included</p>
             <ul className="space-y-3">{plan.features.map(feature=><li key={feature} className="flex gap-2.5 text-sm leading-5 text-soft"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">✓</span>{feature}</li>)}</ul>
