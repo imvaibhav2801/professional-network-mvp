@@ -104,28 +104,34 @@ export default function JobsPage() {
 
   async function apply() {
     if (!job) return;
+    if (resumeFile && (resumeFile.size > 8_000_000 || !["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(resumeFile.type))) {
+      setError("Resume must be a PDF or DOCX file under 8 MB.");
+      return;
+    }
     if (!getToken()) { window.location.href = signInUrl(); return; }
     setBusy(true);
     setError("");
     try {
       const params = cover.trim() ? `?cover_note=${encodeURIComponent(cover.trim())}` : "";
       const created = await api<{ id: number }>(`/ecosystem/jobs/${job.id}/applications${params}`, { method: "POST" });
+      let resumeError = "";
       if (resumeFile) {
-        if (resumeFile.size > 8_000_000 || !["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(resumeFile.type)) {
-          throw new Error("Resume must be a PDF or DOCX file under 8 MB.");
-        }
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read resume."));
           reader.onerror = () => reject(new Error("Could not read resume."));
           reader.readAsDataURL(resumeFile);
         });
-        await api(`/ecosystem/applications/${created.id}/resume`, { method: "POST", body: { data_url: dataUrl, filename: resumeFile.name } });
+        try {
+          await api(`/ecosystem/applications/${created.id}/resume`, { method: "POST", body: { data_url: dataUrl, filename: resumeFile.name } });
+        } catch (uploadError) {
+          resumeError = uploadError instanceof Error ? uploadError.message : "Resume upload failed.";
+        }
       }
       setApplying(false);
       setCover("");
       setResumeFile(null);
-      setNote(`Your application for ${job.title} was sent to ${job.company}.${resumeFile ? " Your resume was attached." : ""} Track it under My applications.`);
+      setNote(`Your application for ${job.title} was sent to ${job.company}.${resumeFile && !resumeError ? " Your resume was attached." : ""}${resumeError ? " Your application was sent, but the resume could not be attached: " + resumeError : ""} Track it under My applications.`);
       await loadMine();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not send your application.");
@@ -288,7 +294,7 @@ export default function JobsPage() {
                         {a.cover_note && <p className="mt-2 whitespace-pre-wrap text-sm text-soft">{a.cover_note}</p>}
                         <div className="mt-2 flex flex-wrap gap-3">
                           <a href={`/messages?to=${a.candidate_id}`} className="inline-block text-xs font-semibold text-accent-ink underline">Message {a.name.split(" ")[0]}</a>
-                          <button type="button" onClick={async () => { try { const r = await api<{download_url:string}>(`/ecosystem/applications/${a.id}/resume`); window.open(r.download_url, "_blank", "noopener,noreferrer"); } catch (e) { setError(e instanceof Error ? e.message : "No resume is available."); } }} className="text-xs font-semibold text-accent-ink underline">View resume</button>
+                          <button type="button" onClick={async () => { try { const r = await api<{download_url:string}>(`/ecosystem/applications/${a.id}/resume`); window.location.assign(r.download_url); } catch (e) { setError(e instanceof Error ? e.message : "No resume is available."); } }} className="text-xs font-semibold text-accent-ink underline">View resume</button>
                           <button type="button" onClick={() => { setInterviewFor(interviewFor === a.id ? null : a.id); setInterviewAt(""); setInterviewUrl(""); setInterviewNotes(""); }} className="text-xs font-semibold text-accent-ink underline">Schedule interview</button>
                         </div>
                         {interviewFor === a.id && <form onSubmit={async (e) => { e.preventDefault(); if (!interviewAt) return; try { await api(`/ecosystem/applications/${a.id}/interviews`, { method: "POST", body: { starts_at: new Date(interviewAt).toISOString(), meeting_url: interviewUrl, notes: interviewNotes } }); setNote(`Interview scheduled with ${a.name}.`); setInterviewFor(null); } catch (err) { setError(err instanceof Error ? err.message : "Could not schedule interview."); } }} className="mt-3 grid gap-2 rounded-lg border border-line bg-surface p-3">
