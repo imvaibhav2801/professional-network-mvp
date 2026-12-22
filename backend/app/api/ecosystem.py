@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import Article, CompanyPage, JobPosting, User, CompanyMember, JobApplication, JobShortlist, ArticleComment, NewsletterSubscription, Profile
+from app.models import Article, CompanyPage, JobPosting, User, CompanyMember, JobApplication, JobShortlist, ArticleComment, NewsletterSubscription, Profile, Notification
 
 router = APIRouter(prefix="/ecosystem", tags=["company and publishing"])
 
@@ -169,7 +169,9 @@ def apply_to_job(job_id:int,cover_note:str=Query(default="",max_length=3000),use
     if job.poster_id==user.id: raise HTTPException(400,"You cannot apply to your own listing.")
     if db.scalar(select(JobApplication.id).where(JobApplication.job_id==job_id,JobApplication.applicant_id==user.id)): raise HTTPException(409,"You have already applied.")
     row=JobApplication(job_id=job_id,applicant_id=user.id,cover_note=cover_note.strip())
-    db.add(row); db.commit(); db.refresh(row)
+    db.add(row)
+    db.add(Notification(user_id=job.poster_id, kind="job_application", message=f"Someone applied for {job.title[:100]}." ))
+    db.commit(); db.refresh(row)
     return {"id":row.id,"status":row.status,"created_at":row.created_at}
 
 
@@ -196,7 +198,9 @@ def update_application(application_id:int,status:str=Query(...,pattern="^(review
     row=db.get(JobApplication,application_id)
     job=db.get(JobPosting,row.job_id) if row else None
     if not row or not job or job.poster_id!=user.id: raise HTTPException(404,"Application not found.")
-    row.status=status; db.commit()
+    row.status=status
+    db.add(Notification(user_id=row.applicant_id, kind="application_update", message=f"Your application for {job.title[:100]} was marked {status}." ))
+    db.commit()
     return {"id":row.id,"status":row.status}
 
 
@@ -206,7 +210,10 @@ def shortlist_candidate(job_id:int,candidate_id:int,user:User=Depends(get_curren
     if not job or job.poster_id!=user.id: raise HTTPException(403,"Only the job poster can shortlist candidates.")
     if not db.scalar(select(JobApplication.id).where(JobApplication.job_id==job_id,JobApplication.applicant_id==candidate_id)): raise HTTPException(404,"Candidate application not found.")
     row=db.scalar(select(JobShortlist).where(JobShortlist.job_id==job_id,JobShortlist.candidate_id==candidate_id))
-    if not row: db.add(JobShortlist(job_id=job_id,candidate_id=candidate_id,recruiter_id=user.id)); db.commit()
+    if not row:
+        db.add(JobShortlist(job_id=job_id,candidate_id=candidate_id,recruiter_id=user.id))
+        db.add(Notification(user_id=candidate_id, kind="job_shortlist", message=f"You were shortlisted for {job.title[:100]}." ))
+        db.commit()
     return {"shortlisted":True}
 
 
