@@ -95,8 +95,9 @@ def create_story(payload: StoryInput, user: User = Depends(get_current_user), db
                         evidence_url=payload.evidence_url, visibility=payload.visibility)
     db.add(row)
     followers = db.scalars(select(ProfileFollow.follower_id).where(ProfileFollow.followed_id == user.id).limit(500)).all()
+    hidden = blocked_ids(db, user.id)
     for follower_id in followers:
-        if follower_id != user.id:
+        if follower_id != user.id and follower_id not in hidden:
             db.add(Notification(user_id=follower_id, kind="progress_story",
                                 message=f"{user.profile.display_name} shared a professional progress update."[:300]))
     db.commit()
@@ -107,7 +108,7 @@ def create_story(payload: StoryInput, user: User = Depends(get_current_user), db
 @router.post("/{story_id}/react")
 def react_to_story(story_id: int, payload: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = db.get(ProgressStory, story_id)
-    if not row:
+    if not row or row.author_id in blocked_ids(db, user.id):
         raise HTTPException(404, "Progress story not found.")
     if row.visibility == "followers" and not db.scalar(select(ProfileFollow.id).where(
         ProfileFollow.follower_id == user.id, ProfileFollow.followed_id == row.author_id)):
