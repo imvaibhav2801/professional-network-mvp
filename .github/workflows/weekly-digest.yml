@@ -12,17 +12,16 @@ jobs:
   send-digests:
     runs-on: ubuntu-latest
     steps:
-      - name: Skip when digest delivery is not configured
-        if: ${{ secrets.DIGEST_SECRET == '' }}
-        run: |
-          echo "::warning::Weekly digest delivery skipped. Add DIGEST_SECRET in repository Actions secrets to enable it."
-      - name: Run due digest deliveries
-        if: ${{ secrets.DIGEST_SECRET != '' }}
+      - name: Deliver due digests when configured
         env:
           DIGEST_SECRET: ${{ secrets.DIGEST_SECRET }}
           API_BASE_URL: ${{ vars.CROSSLORE_API_BASE_URL }}
         run: |
           set -euo pipefail
+          if [ -z "${DIGEST_SECRET:-}" ]; then
+            echo "::warning::Weekly digest delivery skipped. Add DIGEST_SECRET in repository Actions secrets to enable it."
+            exit 0
+          fi
           BASE="${API_BASE_URL:-https://professional-network-mvp.onrender.com}"
           BASE="${BASE%/}"
           curl --fail-with-body --silent --show-error \
