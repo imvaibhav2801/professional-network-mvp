@@ -324,6 +324,7 @@ class ProfileAvatar(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
     content_type: Mapped[str] = mapped_column(String(30), nullable=False)
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    object_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 class ProfileFollow(Base):
     __tablename__ = "profile_follows"
@@ -654,6 +655,7 @@ class PostMedia(Base):
     filename: Mapped[str] = mapped_column(String(180), default="")
     alt_text: Mapped[str] = mapped_column(String(300), default="")
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    object_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
