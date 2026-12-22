@@ -14,6 +14,7 @@ from app.api.profile_extra import serialize as serialize_extra
 from app.core import ratelimit
 from app.core.security import hash_password, verify_password
 from app.db import get_db, SessionLocal
+from app.services import plans
 from app.core.config import settings
 from app.core.security import jwt
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
@@ -260,7 +261,8 @@ def my_views(user: User = Depends(get_current_user), db: Session = Depends(get_d
         recent.append({"user_id": r.viewer_id, "profile_id": p.id, "display_name": p.display_name, "headline": p.headline, "viewed_at": r.created_at})
         if len(recent) >= 10:
             break
-    return {"private_mode": False, "total_30d": total, "recent": recent}
+    shown = plans.limit(db, user.id, "viewers_shown")
+    return {"private_mode": False, "total_30d": total, "recent": recent[:shown], "hidden": max(0, len(recent) - shown)}
 
 
 @router.get("/profiles/{profile_id}/network")

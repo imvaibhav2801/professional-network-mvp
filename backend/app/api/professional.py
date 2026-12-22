@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
+from app.services import plans
 from app.models import (
     Block, ConnectionRequest, JobPosting, Notification, Post, Profile,
     ProfileFollow, ProfileRecommendation, ProfileView, SavedPost, SkillEndorsement, User,
@@ -252,4 +253,5 @@ def profile_analytics(user: User = Depends(get_current_user), db: Session = Depe
             "headline": profile.headline if profile else "",
             "viewed_at": row.created_at,
         })
-    return {"total_views": total, "last_30_days": len(recent_rows), "recent_viewers": viewers}
+    shown = plans.limit(db, user.id, "viewers_shown")
+    return {"total_views": total, "last_30_days": len(recent_rows), "recent_viewers": viewers[:shown], "hidden_viewers": max(0, len(viewers) - shown)}

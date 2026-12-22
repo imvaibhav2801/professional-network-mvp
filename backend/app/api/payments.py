@@ -20,6 +20,7 @@ from app.api.deps import get_current_user
 from app.api.scheduling import create_booking
 from app.core.config import settings
 from app.db import get_db
+from app.services import plans
 from app.models import MentorProfile, MentorRate, MentorSlot, Notification, Payment, Profile, Subscription, User
 
 router = APIRouter(prefix="/payments", tags=["payments"])
@@ -201,7 +202,7 @@ def mine(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     active = bool(sub and (sub.active_until if sub.active_until.tzinfo else sub.active_until.replace(tzinfo=timezone.utc)) > now)
     rows = db.scalars(select(Payment).where(Payment.user_id == user.id, Payment.status != "created").order_by(Payment.id.desc()).limit(30)).all()
-    return {"plan": sub.plan if active else "Free", "active_until": sub.active_until.isoformat() if active else None,
+    return {"limits": plans.all_limits(db, user.id), "plan": sub.plan if active else "Free", "active_until": sub.active_until.isoformat() if active else None,
             "history": [{"id": p.id, "purpose": p.purpose, "amount": p.amount_paise / 100, "status": p.status,
                          "paid_at": p.paid_at.isoformat() if p.paid_at else None} for p in rows]}
 

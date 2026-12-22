@@ -7,6 +7,7 @@ from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
 from app.models import Profile, ProfileShowcase, User
 from app.services.extras import extras_for
+from app.services import plans
 from app.services.visibility import members_only_ids
 from app.services.reputation import award_points, reputation_summary
 from app.schemas.profile import ProfileCreate, ProfileRead
@@ -230,6 +231,7 @@ def connect_search(
         blocked_ids |= members_only_ids(db)
     candidates = db.scalars(select(Profile).where(Profile.user_id != (user.id if user else -1))).all()
     ranked = []
+    boost = plans.boosts(db)
     loc = (location or "").strip().lower()
     selected_industry = (industry or "").strip().lower()
     for profile in candidates:
@@ -280,6 +282,7 @@ def connect_search(
                 continue
             score += 5
         if score:
+            score += boost.get(profile.user_id, 0)
             ranked.append((score, profile, matched[:8], services, portfolio, available))
     ranked.sort(key=lambda x: (x[0], x[1].updated_at or x[1].created_at), reverse=True)
     max_score = ranked[0][0] if ranked else 1

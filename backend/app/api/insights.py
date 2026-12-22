@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
+from app.services import plans
 from app.models import (
     ConnectionRequest, Endorsement, Event, JobPosting, LearningCourse, Opportunity, Post, PostComment,
     PostReaction, Profile, ProfileExtra, ProfileFollow, ProfileShowcase, ProfileView, Recommendation,
@@ -128,7 +129,8 @@ def profile_insights(user: User = Depends(get_current_user), db: Session = Depen
                          "top_endorsed": sorted(({"skill": k, "count": n} for k, n in endorsed.items()), key=lambda x: -x["count"])[:5],
                          "recommendations": _count(db, select(func.count(Recommendation.id)).where(Recommendation.recipient_id == user.id, Recommendation.status == "approved")),
                          "reputation_points": reputation},
-        "recent_viewers": recent_viewers,
+        "recent_viewers": recent_viewers[:plans.limit(db, user.id, "viewers_shown")],
+        "hidden_viewers": max(0, len(recent_viewers) - plans.limit(db, user.id, "viewers_shown")),
         "next_steps": tips,
     }
 

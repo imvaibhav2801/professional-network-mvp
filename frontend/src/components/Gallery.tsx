@@ -43,6 +43,8 @@ export function GalleryManager() {
   const [items, setItems] = useState<Img[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [max, setMax] = useState(6);
+  useEffect(() => { api<{ limits: { gallery_photos: number } }>("/payments/me").then((d) => setMax(d.limits.gallery_photos)).catch(() => {}); }, []);
   const load = useCallback(async () => { try { const me = await api<{ id: number }>("/profiles/me"); setPid(me.id); setItems(await api<Img[]>(`/profiles/${me.id}/gallery`)); } catch {} }, []);
   useEffect(() => { load(); }, [load]);
   async function add(e: React.ChangeEvent<HTMLInputElement>) {
@@ -58,8 +60,8 @@ export function GalleryManager() {
   async function caption(id: number, text: string) { try { await api(`/profiles/me/gallery/${id}`, { method: "PATCH", body: { caption: text } }); } catch { setMsg("Could not save the caption."); } }
   async function remove(id: number) { try { await api(`/profiles/me/gallery/${id}`, { method: "DELETE" }); setItems((v) => v.filter((x) => x.id !== id)); } catch { setMsg("Could not remove the photo."); } }
   return <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Work gallery</h2><p className="mt-1 text-xs text-muted">Photos of your work: dishes, builds, shoots, performances, artwork. Up to 12 photos.</p></div>
-      <label className={`cursor-pointer rounded-lg bg-accent-grad px-4 py-2 text-xs font-semibold text-white ${busy || items.length >= 12 ? "pointer-events-none opacity-50" : ""}`}>{busy ? "Uploading…" : "Add photos"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={add} className="sr-only" disabled={busy || items.length >= 12} /></label></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Work gallery</h2><p className="mt-1 text-xs text-muted">Photos of your work: dishes, builds, shoots, performances, artwork. Up to {max} photos on your plan.</p></div>
+      <label className={`cursor-pointer rounded-lg bg-accent-grad px-4 py-2 text-xs font-semibold text-white ${busy || items.length >= max ? "pointer-events-none opacity-50" : ""}`}>{busy ? "Uploading…" : "Add photos"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={add} className="sr-only" disabled={busy || items.length >= max} /></label></div>
     {msg && <p role="alert" className="mt-3 text-xs font-medium text-rose-700">{msg}</p>}
     {items.length ? <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{items.map((x) => <li key={x.id} className="rounded-xl border border-line p-2"><img src={API + x.url} alt={x.caption || "Work sample"} className="aspect-[4/3] w-full rounded-lg object-cover" /><input defaultValue={x.caption} maxLength={200} aria-label="Photo caption" placeholder="Add a caption" onBlur={(e) => e.target.value !== x.caption && caption(x.id, e.target.value)} className="mt-2 w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs" /><button type="button" onClick={() => remove(x.id)} className="mt-1 text-[11px] font-semibold text-rose-700">Remove</button></li>)}</ul> : <p className="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No photos yet. Add a few of your best pieces so people can see the quality of your work.</p>}
     {pid === null && <p className="sr-only">Loading</p>}

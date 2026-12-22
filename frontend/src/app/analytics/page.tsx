@@ -12,6 +12,7 @@ type Data = {
   network: { connections: number; new_this_month: number; pending_requests: number; followers: number; following: number };
   content: { posts: number; reactions: number; comments: number; saves: number; top_posts: { id: number; excerpt: string; reactions: number; comments: number }[] };
   credibility: { skills: number; endorsements: number; top_endorsed: { skill: string; count: number }[]; recommendations: number; reputation_points: number };
+  hidden_viewers?: number;
   recent_viewers: { viewer_id: number; name: string; headline: string; viewed_at: string }[];
   next_steps: string[];
 };
@@ -80,7 +81,7 @@ export default function AnalyticsPage() {
         <section className={card}><h2 className="text-sm font-semibold">Credibility</h2><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4"><Stat label="Skills" value={d.credibility.skills} /><Stat label="Endorsements" value={d.credibility.endorsements} /><Stat label="Recommendations" value={d.credibility.recommendations} /><Stat label="Reputation" value={d.credibility.reputation_points} hint="points" /></div>
           <h3 className="mt-5 text-xs font-semibold text-soft">Most endorsed skills</h3>{d.credibility.top_endorsed.length ? <div className="mt-3"><Bars rows={d.credibility.top_endorsed.map((s) => ({ name: s.skill, count: s.count }))} /></div> : <p className="mt-2 text-sm text-muted">Ask colleagues to endorse your top skills.</p>}</section>
       </div>
-      <section className={card + " mt-4"}><h2 className="text-sm font-semibold">Recent viewers</h2>{d.recent_viewers.length ? <ul className="mt-3 divide-y divide-line">{d.recent_viewers.map((v, i) => <li key={i} className="flex items-center justify-between gap-3 py-2.5"><a href={`/profile/${v.viewer_id}`} className="min-w-0"><p className="truncate text-sm font-semibold">{v.name}</p><p className="truncate text-xs text-muted">{v.headline || "Crosslore member"}</p></a><span className="shrink-0 text-[11px] text-muted">{new Date(v.viewed_at).toLocaleDateString()}</span></li>)}</ul> : <p className="mt-2 text-sm text-muted">No views yet. Complete your profile and share a post to get discovered.</p>}</section>
+      <section className={card + " mt-4"}><h2 className="text-sm font-semibold">Recent viewers</h2>{d.recent_viewers.length ? <ul className="mt-3 divide-y divide-line">{d.recent_viewers.map((v, i) => <li key={i} className="flex items-center justify-between gap-3 py-2.5"><a href={`/profile/${v.viewer_id}`} className="min-w-0"><p className="truncate text-sm font-semibold">{v.name}</p><p className="truncate text-xs text-muted">{v.headline || "Crosslore member"}</p></a><span className="shrink-0 text-[11px] text-muted">{new Date(v.viewed_at).toLocaleDateString()}</span></li>)}</ul> : <p className="mt-2 text-sm text-muted">No views yet. Complete your profile and share a post to get discovered.</p>}{!!d.hidden_viewers && <p className="mt-3 rounded-lg bg-surface-2 p-3 text-xs text-soft">{d.hidden_viewers} more recent viewer{d.hidden_viewers === 1 ? "" : "s"} hidden on the Free plan. <a href="/pricing" className="font-semibold underline">See plans</a></p>}</section>
     </>}
   </div></main></>;
 }

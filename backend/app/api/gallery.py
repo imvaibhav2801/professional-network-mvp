@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.core import ratelimit
 from app.db import get_db
+from app.services import plans
 from app.models import PortfolioImage, Profile, User
 from app.services.visibility import blocked_ids, can_view_profile, members_only_ids
 
@@ -56,8 +57,7 @@ def add_image(payload: dict = Body(...), user: User = Depends(get_current_user),
     profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
     if not profile:
         raise HTTPException(409, "Create your profile first.")
-    if (db.scalar(select(func.count(PortfolioImage.id)).where(PortfolioImage.user_id == user.id)) or 0) >= MAX_IMAGES:
-        raise HTTPException(413, f"You can add up to {MAX_IMAGES} photos. Remove one to add another.")
+    plans.enforce(db, user.id, "gallery_photos", db.scalar(select(func.count(PortfolioImage.id)).where(PortfolioImage.user_id == user.id)) or 0, "photos")
     m = re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)", str(payload.get("data_url", "")))
     if not m:
         raise HTTPException(422, "Choose a JPEG, PNG or WebP image.")

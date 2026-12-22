@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
+from app.services import plans
 from app.models import (SavedSearch, DigestPreference, CollaborationRoom, CollaborationRoomMember,
     MentorSession, SkillSwapPost, SkillSwapInterest, Opportunity, GigRequest, JobPosting, Profile, User, Notification)
 
@@ -27,6 +28,7 @@ def saved_searches(user:User=Depends(get_current_user),db:Session=Depends(get_db
 @router.post("/saved-searches",status_code=201)
 def save_search(p:SavedSearchIn,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     if not (p.query.strip() or p.category.strip() or p.location.strip()): raise HTTPException(400,"Add at least one search filter.")
+    plans.enforce(db,user.id,"saved_searches",db.scalar(select(func.count(SavedSearch.id)).where(SavedSearch.user_id==user.id)) or 0,"saved searches")
     row=SavedSearch(user_id=user.id,label=p.label.strip() or p.query.strip() or p.category.strip() or "Saved search",search_type=p.search_type,query=p.query.strip(),category=p.category.strip(),location=p.location.strip(),alert_enabled=p.alert_enabled)
     db.add(row);db.commit();db.refresh(row)
     return {"id":row.id,"label":row.label,"search_type":row.search_type,"query":row.query,"category":row.category,"location":row.location,"alert_enabled":row.alert_enabled}
@@ -93,6 +95,7 @@ def rooms(user:User|None=Depends(get_optional_user),db:Session=Depends(get_db)):
 
 @router.post("/rooms",status_code=201)
 def create_room(p:RoomIn,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    plans.enforce(db,user.id,"open_rooms",db.scalar(select(func.count(CollaborationRoom.id)).where(CollaborationRoom.owner_id==user.id,CollaborationRoom.status=="open")) or 0,"open rooms")
     slug=uuid.uuid4().hex
     row=CollaborationRoom(owner_id=user.id,title=p.title.strip(),purpose=p.purpose.strip(),topic=p.topic.strip(),room_url="https://meet.jit.si/crosslore-"+slug)
     db.add(row);db.flush();db.add(CollaborationRoomMember(room_id=row.id,user_id=user.id));db.commit();db.refresh(row)
