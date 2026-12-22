@@ -1,0 +1,20 @@
+name: Crosslore uptime and database readiness
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check API liveness and database readiness
+        env:
+          API_BASE_URL: ${{ vars.CROSSLORE_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          BASE="${API_BASE_URL:-https://professional-network-mvp.onrender.com}"
+          BASE="${BASE%/}"
+          curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors --connect-timeout 10 --max-time 30 "$BASE/api/v1/health"
+          curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors --connect-timeout 10 --max-time 30 "$BASE/api/v1/ready"
