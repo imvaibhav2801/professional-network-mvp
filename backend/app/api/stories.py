@@ -51,7 +51,7 @@ def story_json(row: ProgressStory, db: Session, viewer_id: int | None):
     mine = db.scalar(select(ProgressStoryReaction).where(
         ProgressStoryReaction.story_id == row.id, ProgressStoryReaction.user_id == viewer_id)) if viewer_id else None
     return {
-        "id": row.id, "author_id": row.author_id,
+        "id": row.id, "author_id": row.author_id, "author_profile_id": author.id if author else None,
         "author_name": author.display_name if author else "Crosslore member",
         "author_headline": author.headline if author else "",
         "title": row.title, "body": row.body, "milestone": row.milestone,
