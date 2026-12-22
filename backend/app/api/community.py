@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.services.feed import serialize_posts
 from app.db import get_db
-from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Profile, Project, ProjectJoinRequest, Report, SavedOpportunity, User
+from app.models import Block, Event, EventRSVP, Group, GroupMember, MentorshipRequest, Notification, Opportunity, Post, Profile, Project, ProjectJoinRequest, Report, SavedOpportunity, User, Message, SecuritySession
 from app.services.reputation import award_points
 from app.db import SessionLocal
 from app.core.config import settings
@@ -15,6 +15,33 @@ from app.core.security import jwt
 from redis.asyncio import Redis
 
 router = APIRouter(tags=["community"])
+
+class DirectMessageHub:
+    def __init__(self):
+        self.connections: dict[int, set[WebSocket]] = {}
+
+    async def connect(self, user_id: int, socket: WebSocket):
+        await socket.accept()
+        self.connections.setdefault(user_id, set()).add(socket)
+
+    def disconnect(self, user_id: int, socket: WebSocket):
+        sockets = self.connections.get(user_id)
+        if sockets:
+            sockets.discard(socket)
+            if not sockets:
+                self.connections.pop(user_id, None)
+
+    async def publish(self, user_id: int, event: dict):
+        dead = []
+        for socket in tuple(self.connections.get(user_id, set())):
+            try:
+                await socket.send_json(event)
+            except Exception:
+                dead.append(socket)
+        for socket in dead:
+            self.disconnect(user_id, socket)
+
+direct_message_hub = DirectMessageHub()
 
 def notify(db: Session, user_id: int, kind: str, message: str):
     db.add(Notification(user_id=user_id, kind=kind, message=message))
@@ -135,7 +162,7 @@ def conversation(other_user_id: int, user: User = Depends(get_current_user), db:
     return [{"id": m.id, "sender_id": m.sender_id, "receiver_id": m.receiver_id, "body": m.body, "is_read": m.is_read, "created_at": m.created_at} for m in rows]
 
 @router.post("/messages/{other_user_id}", status_code=201)
-def send_message(other_user_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def send_message(other_user_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     from app.models import Message
     if other_user_id == user.id or not db.get(User, other_user_id): raise HTTPException(404, "Recipient not found")
     blocked = db.scalar(select(Block).where(((Block.blocker_id == other_user_id) & (Block.blocked_id == user.id)) | ((Block.blocker_id == user.id) & (Block.blocked_id == other_user_id))))
@@ -160,8 +187,51 @@ def send_message(other_user_id: int, payload: dict = Body(...), user: User = Dep
     db.add(item); notify(db, other_user_id, "message", "You received a new message.")
     award_points(db, user.id, f"conversation:first:{min(user.id, other_user_id)}:{max(user.id, other_user_id)}", 5, "Started a professional conversation")
     db.commit(); db.refresh(item)
+    await direct_message_hub.publish(other_user_id, {"type": "message", "id": item.id, "sender_id": user.id, "body": item.body, "created_at": item.created_at.isoformat()})
     return {"id": item.id, "body": item.body, "created_at": item.created_at}
 
+
+
+@router.websocket("/messages/ws")
+async def direct_messages_socket(websocket: WebSocket, token: str = Query(...)):
+    """Push new direct messages to a signed-in member; no polling loop."""
+    user_id = None
+    try:
+        claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        user_id = int(claims.get("sub", ""))
+        session_id = claims.get("jti")
+        if not session_id:
+            await websocket.close(code=4401)
+            return
+        with SessionLocal() as db:
+            account = db.get(User, user_id)
+            session = db.get(SecuritySession, session_id)
+            if not account or not account.is_active or not session or session.user_id != user_id or session.revoked_at is not None:
+                await websocket.close(code=4401)
+                return
+        await direct_message_hub.connect(user_id, websocket)
+        while True:
+            try:
+                await asyncio.wait_for(websocket.receive_text(), timeout=30)
+            except asyncio.TimeoutError:
+                with SessionLocal() as db:
+                    session = db.get(SecuritySession, session_id)
+                    account = db.get(User, user_id)
+                    if not account or not account.is_active or not session or session.revoked_at is not None:
+                        await websocket.close(code=4401)
+                        return
+                    session.last_seen_at = datetime.now(timezone.utc)
+                    db.commit()
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close(code=4401)
+        except Exception:
+            pass
+    finally:
+        if user_id is not None:
+            direct_message_hub.disconnect(user_id, websocket)
 
 @router.get("/groups")
 def list_groups(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
