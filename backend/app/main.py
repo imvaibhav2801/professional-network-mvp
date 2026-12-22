@@ -10,6 +10,7 @@ from app.api.profiles import router as profiles_router
 from app.api.connections import router as connections_router
 from app.api.warm_introductions import router as warm_introductions_router
 from app.api.topics import router as topics_router
+from app.api.stories import router as stories_router
 from app.api.community import router as community_router
 from app.api.ai import router as ai_router
 from app.api.next_features import router as next_features_router
@@ -61,6 +62,7 @@ app.include_router(profiles_router, prefix=settings.api_v1_prefix)
 app.include_router(connections_router, prefix=settings.api_v1_prefix)
 app.include_router(warm_introductions_router, prefix=settings.api_v1_prefix)
 app.include_router(topics_router, prefix=settings.api_v1_prefix)
+app.include_router(stories_router, prefix=settings.api_v1_prefix)
 app.include_router(community_router, prefix=settings.api_v1_prefix)
 app.include_router(ai_router, prefix=settings.api_v1_prefix)
 app.include_router(next_features_router, prefix=settings.api_v1_prefix)
