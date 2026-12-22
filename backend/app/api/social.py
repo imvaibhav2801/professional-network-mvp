@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.core.security import jwt
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
                         PostReaction, PostMedia, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
-                        ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember, ProfileExtra)
+                        ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember, ProfileExtra, SecuritySession)
 from app.services.extras import extras_for
 from app.services.visibility import blocked_ids, can_view_profile, connected_ids, display_names, members_only_ids
 import json
@@ -348,14 +348,20 @@ async def inbox_websocket(websocket: WebSocket, token: str = Query(...)):
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
         user_id = int(payload.get("sub", ""))
-        with SessionLocal() as db:
-            account = db.get(User, user_id)
-            if not account or not account.is_active:
-                await websocket.close(code=4401)
-                return
+        session_id = payload.get("jti")
+        if not session_id:
+            await websocket.close(code=4401)
+            return
         previous = None
         while True:
             with SessionLocal() as db:
+                account = db.get(User, user_id)
+                session = db.get(SecuritySession, session_id)
+                if not account or not account.is_active or not session or session.user_id != user_id or session.revoked_at is not None:
+                    await websocket.close(code=4401)
+                    return
+                session.last_seen_at = datetime.now(timezone.utc)
+                db.commit()
                 counts = {
                     "messages": db.scalar(select(func.count()).select_from(Message).where(Message.receiver_id == user_id, Message.is_read.is_(False))) or 0,
                     "notifications": db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == user_id, Notification.is_read.is_(False))) or 0,
