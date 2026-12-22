@@ -31,6 +31,6 @@
 - Use a shared Redis deployment and authenticated private network if multiple API instances need cross-instance WebSocket fan-out; the current direct-message socket hub is process-local.
 
 ## Important limitations
-- The current direct-message WebSocket push is immediate only within the same API process. It needs Redis pub/sub or a managed broker for multi-instance delivery.
+- Direct-message WebSockets use Redis pub/sub across API instances when REDIS_URL is configured; without Redis they fall back to process-local delivery. Configure and monitor a shared Redis service for multi-instance production.
 - No Sentry project, uptime monitor, database alert policy, storage bucket, SMTP account or external processor agreement is provisioned by source code.
 - This is not a certification, legal review, or guarantee of DPDP compliance.
