@@ -44,6 +44,12 @@ from app.api.insights import router as insights_router
 from app.api.learning import router as learning_router
 import app.models  # noqa: F401 - registers ORM models with Base.metadata
 
+if settings.sentry_dsn:
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+    sentry_sdk.init(dsn=settings.sentry_dsn, integrations=[FastApiIntegration(), SqlalchemyIntegration()], traces_sample_rate=0.05, send_default_pii=False)
+
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Crosslore professional discovery and collaboration API")
 
 origins = list({settings.frontend_url, "http://localhost:3000", "http://127.0.0.1:3000"})
