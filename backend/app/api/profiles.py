@@ -199,6 +199,7 @@ def connect_search(
     industry: str | None = Query(default=None, max_length=80),
     availability: str | None = Query(default=None, max_length=80),
     experience_stage: str | None = Query(default=None, max_length=40),
+    role: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=30, ge=1, le=60),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -237,6 +238,7 @@ def connect_search(
     boost = plans.boosts(db)
     loc = (location or "").strip().lower()
     selected_industry = (industry or "").strip().lower()
+    selected_role = (role or "").strip().lower()
     for profile in candidates:
         if profile.user_id in blocked_ids:
             continue
@@ -257,6 +259,8 @@ def connect_search(
         available = (showcase.availability or "") if showcase else ""
         experience = experience_by_user.get(profile.user_id, "")
         if experience_stage and experience_stage.lower() not in experience.lower():
+            continue
+        if selected_role and selected_role not in (profile.role or "").lower():
             continue
         service_text = " ".join(str(v) for item in services for v in (item.values() if isinstance(item, dict) else [item])).lower()
         portfolio_text = " ".join(str(v) for item in portfolio for v in (item.values() if isinstance(item, dict) else [item])).lower()
