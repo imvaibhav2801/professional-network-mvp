@@ -235,6 +235,9 @@ def delete_recommendation(recommendation_id: int, user: User = Depends(get_curre
     row = db.get(Recommendation, recommendation_id)
     if not row or user.id not in (row.author_id, row.recipient_id):
         raise HTTPException(404, "Recommendation not found")
+    if row.object_key:
+        try: delete_object(row.object_key)
+        except Exception: pass
     db.delete(row)
     db.commit()
     return {"status": "deleted"}
