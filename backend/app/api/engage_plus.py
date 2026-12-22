@@ -99,7 +99,7 @@ def build_digest(db: Session, user: User) -> dict:
     if todo: sections.append({"title": "Strengthen your profile", "lines": [f"{i['label']} (+{i['weight']}%)" for i in todo]})
     body = "\n\n".join(s["title"] + "\n" + "\n".join("  - " + l for l in s["lines"]) for s in sections) if sections else "A quiet week. Share a post or reach out to someone new, and your next digest will have more."
     return {"subject": "Your week on Crosslore", "sections": sections,
-            "text": f"Hi {name},\n\nHere is your week on Crosslore.\n\n{body}\n\nOpen Crosslore: https://crosslore.vercel.app\nChange or turn off these emails in the Engage page, under Email digest.\n"}
+            "text": f"Hi {name},\n\nHere is your week on Crosslore.\n\n{body}\n\nOpen Crosslore: {settings.frontend_url.rstrip('/')}\nChange or turn off these emails in the Engage page, under Email digest.\n"}
 
 
 @router.get("/digest/content")
