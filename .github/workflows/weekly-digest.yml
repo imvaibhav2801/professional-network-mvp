@@ -1,0 +1,31 @@
+name: Crosslore weekly networking digest
+
+on:
+  schedule:
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-digests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check digest configuration
+        env:
+          DIGEST_SECRET: ${{ secrets.DIGEST_SECRET }}
+        run: |
+          if [ -z "$DIGEST_SECRET" ]; then
+            echo "DIGEST_SECRET is not configured. Add it in repository Actions secrets to enable scheduled delivery."
+            exit 1
+          fi
+      - name: Run due digest deliveries
+        env:
+          DIGEST_SECRET: ${{ secrets.DIGEST_SECRET }}
+          API_BASE_URL: ${{ vars.CROSSLORE_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          BASE="${API_BASE_URL:-https://professional-network-mvp.onrender.com}"
+          BASE="${BASE%/}"
+          curl --fail-with-body --silent --show-error \
+            --request POST "$BASE/api/v1/engage/digest/run" \
+            --header "X-Digest-Secret: $DIGEST_SECRET" \
+            --header "Accept: application/json"

@@ -9,7 +9,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db import get_db
 from app.models import (AskPost, AskReply, ConnectionRequest, InvestorInquiry, Message, ModerationLog, Notification, Post, Profile, Report,
-                        ReportAction, RoomMessage, User)
+                        ReportAction, RoomMessage, User, ProgressStory)
 from app.services.email import send_email
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -175,6 +175,29 @@ def remove_post(post_id: int, note: str = Query("", max_length=500), admin: User
     db.delete(p)
     db.commit()
     return {"removed": post_id}
+
+
+@router.get("/stories")
+def progress_stories(q: str = Query("", max_length=80), _: User = Depends(require_admin), db: Session = Depends(get_db)):
+    stmt = select(ProgressStory).order_by(ProgressStory.id.desc()).limit(100)
+    if q.strip():
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(or_(ProgressStory.title.ilike(term), ProgressStory.body.ilike(term)))
+    rows = db.scalars(stmt).all()
+    return [{"id": row.id, "author": _name(db, row.author_id), "author_id": row.author_id,
+             "title": row.title, "body": row.body[:600], "milestone": row.milestone,
+             "visibility": row.visibility, "created_at": row.created_at} for row in rows]
+
+
+@router.delete("/stories/{story_id}")
+def remove_progress_story(story_id: int, note: str = Query("", max_length=500), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.get(ProgressStory, story_id)
+    if not row:
+        raise HTTPException(404, "Progress story not found.")
+    _log(db, admin, "remove_story", "progress_story", story_id, note or row.title[:120])
+    db.delete(row)
+    db.commit()
+    return {"status": "removed", "message": "Progress story removed."}
 
 
 @router.get("/inquiries")

@@ -5,7 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
-from app.models import Profile, ProfileShowcase, User
+from app.models import Profile, ProfileExtra, ProfileShowcase, User
 from app.services.extras import extras_for
 from app.services import plans
 from app.services.visibility import members_only_ids
@@ -198,6 +198,8 @@ def connect_search(
     location: str | None = Query(default=None, max_length=120),
     industry: str | None = Query(default=None, max_length=80),
     availability: str | None = Query(default=None, max_length=80),
+    experience_stage: str | None = Query(default=None, max_length=40),
+    role: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=30, ge=1, le=60),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -231,20 +233,25 @@ def connect_search(
         blocked_ids |= members_only_ids(db)
     candidates = db.scalars(select(Profile).where(Profile.user_id != (user.id if user else -1))).all()
     ranked = []
+    extra_rows = db.scalars(select(ProfileExtra).where(ProfileExtra.user_id.in_([p.user_id for p in candidates]))).all() if candidates else []
+    experience_by_user = {x.user_id: x.experience_stage for x in extra_rows}
     boost = plans.boosts(db)
     loc = (location or "").strip().lower()
     selected_industry = (industry or "").strip().lower()
+    selected_role = (role or "").strip().lower()
     for profile in candidates:
         if profile.user_id in blocked_ids:
             continue
         skills = json.loads(profile.skills or "[]")
         interests = json.loads(profile.interests or "[]")
+        goals = json.loads(profile.collaboration_goals or "[]")
         fields = {
             "skills": " ".join(skills).lower(),
             "headline": (profile.headline or "").lower(),
             "role": (profile.role or "").lower(),
             "industry": (profile.industry or "").lower(),
             "interests": " ".join(interests).lower(),
+            "goals": " ".join(goals).lower(),
             "about": (profile.about or "").lower(),
             "name": (profile.display_name or "").lower(),
         }
@@ -252,21 +259,29 @@ def connect_search(
         services = json.loads(showcase.services or "[]") if showcase else []
         portfolio = json.loads(showcase.portfolio or "[]") if showcase else []
         available = (showcase.availability or "") if showcase else ""
+        experience = experience_by_user.get(profile.user_id, "")
+        if experience_stage and experience_stage.lower() not in experience.lower():
+            continue
+        if selected_role and selected_role not in (profile.role or "").lower():
+            continue
         service_text = " ".join(str(v) for item in services for v in (item.values() if isinstance(item, dict) else [item])).lower()
         portfolio_text = " ".join(str(v) for item in portfolio for v in (item.values() if isinstance(item, dict) else [item])).lower()
         fields["services"] = service_text
         fields["portfolio"] = portfolio_text
-        corpus = " ".join(fields.values())
         matched = []
         score = 0
         for term in sorted(expanded, key=len, reverse=True):
+            # Give strongest weight to demonstrated capability, then stated goals and intent.
             weight = 0
-            if term in fields["skills"]: weight = 10
+            if term in fields["skills"]: weight = 12
+            elif term in fields["services"]: weight = 11
+            elif term in fields["goals"]: weight = 10
             elif term in fields["headline"] or term in fields["role"]: weight = 8
+            elif term in fields["portfolio"]: weight = 7
             elif term in fields["industry"]: weight = 6
             elif term in fields["interests"]: weight = 5
-            elif term in fields["about"]: weight = 3
-            elif term in fields["name"]: weight = 2
+            elif term in fields["about"]: weight = 2
+            elif term in fields["name"]: weight = 1
             if weight:
                 score += weight
                 matched.append(term)
@@ -282,20 +297,22 @@ def connect_search(
                 continue
             score += 5
         if score:
-            score += boost.get(profile.user_id, 0)
-            ranked.append((score, profile, matched[:8], services, portfolio, available))
-    ranked.sort(key=lambda x: (x[0], x[1].updated_at or x[1].created_at), reverse=True)
-    max_score = ranked[0][0] if ranked else 1
+            # Keep the displayed match score tied to evidence, not to the best result in
+            # the current batch. Paid-plan boosts may affect ordering slightly, never relevance.
+            max_evidence = max(12, len(expanded) * 12 + (12 if selected_industry else 0) + (5 if loc else 0))
+            relevance = min(99, max(1, round(score / max_evidence * 100)))
+            ranking_score = score + min(boost.get(profile.user_id, 0), 5)
+            ranked.append((ranking_score, relevance, profile, matched[:8], services, portfolio, available, experience))
+    ranked.sort(key=lambda x: (x[0], x[2].updated_at or x[2].created_at), reverse=True)
     results = []
-    for raw_score, p, matched, services, portfolio, available in ranked[:limit]:
-        percent = min(99, max(40, round(raw_score / max_score * 100)))
+    for ranking_score, percent, p, matched, services, portfolio, available, experience in ranked[:limit]:
         reason = "Relevant experience or skills: " + ", ".join(matched[:4]) if matched else "Profile relevance"
         results.append({
             "id": p.id, "user_id": p.user_id, "display_name": p.display_name,
             "headline": p.headline, "industry": p.industry, "role": p.role,
             "location": p.location, "skills": json.loads(p.skills or "[]"),
             "interests": json.loads(p.interests or "[]"), "about": p.about,
-            "services": services, "portfolio": portfolio, "availability": available,
+            "services": services, "portfolio": portfolio, "availability": available, "experience_stage": experience,
             "match_score": percent, "match_reason": reason, "matched_terms": matched,
         })
     extras = extras_for(db, [r["user_id"] for r in results])
