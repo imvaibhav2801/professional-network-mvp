@@ -4,6 +4,7 @@ from app.core.config import settings
 from sqlalchemy import inspect, text
 from app.db import Base, engine
 from app.api.health import router as health_router
+from app.api.privacy import router as privacy_router
 from app.api.auth import router as auth_router
 from app.api.security import router as security_router
 from app.api.profiles import router as profiles_router
@@ -56,6 +57,7 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(privacy_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(security_router, prefix=settings.api_v1_prefix)
 app.include_router(profiles_router, prefix=settings.api_v1_prefix)
