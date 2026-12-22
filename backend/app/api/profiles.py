@@ -302,10 +302,10 @@ def connect_search(
             max_evidence = max(12, len(expanded) * 12 + (12 if selected_industry else 0) + (5 if loc else 0))
             relevance = min(99, max(1, round(score / max_evidence * 100)))
             ranking_score = score + min(boost.get(profile.user_id, 0), 5)
-            ranked.append((ranking_score, relevance, profile, matched[:8], services, portfolio, available))
+            ranked.append((ranking_score, relevance, profile, matched[:8], services, portfolio, available, experience))
     ranked.sort(key=lambda x: (x[0], x[2].updated_at or x[2].created_at), reverse=True)
     results = []
-    for ranking_score, percent, p, matched, services, portfolio, available in ranked[:limit]:
+    for ranking_score, percent, p, matched, services, portfolio, available, experience in ranked[:limit]:
         reason = "Relevant experience or skills: " + ", ".join(matched[:4]) if matched else "Profile relevance"
         results.append({
             "id": p.id, "user_id": p.user_id, "display_name": p.display_name,
