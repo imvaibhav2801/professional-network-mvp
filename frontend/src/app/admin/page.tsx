@@ -23,7 +23,8 @@ export default function AdminPage() {
     if (tab === "retention") run(api("/admin/retention?weeks=8"), setRet);
     if (tab === "payments") run(api("/payments/admin/ledger"), setLed);
     if (tab === "reports") run(api(`/admin/reports?status=${repFilter}`), setReps);
-    if (tab === "content") run(api(`/admin/posts?q=${encodeURIComponent(q)}`), setPosts);\n    if (tab === "stories") run(api(`/admin/stories?q=${encodeURIComponent(q)}`), setStories);
+    if (tab === "content") run(api(`/admin/posts?q=${encodeURIComponent(q)}`), setPosts);
+    if (tab === "stories") run(api(`/admin/stories?q=${encodeURIComponent(q)}`), setStories);
     if (tab === "members") run(api(`/admin/users?q=${encodeURIComponent(q)}`), setUsers);
     if (tab === "inquiries") run(api("/admin/inquiries"), setInq);
     if (tab === "log") run(api("/admin/log"), setLog);
