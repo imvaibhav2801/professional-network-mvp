@@ -5,7 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
 from app.db import get_db
-from app.models import Profile, ProfileShowcase, User
+from app.models import Profile, ProfileExtra, ProfileShowcase, User
 from app.services.extras import extras_for
 from app.services import plans
 from app.services.visibility import members_only_ids
@@ -198,6 +198,7 @@ def connect_search(
     location: str | None = Query(default=None, max_length=120),
     industry: str | None = Query(default=None, max_length=80),
     availability: str | None = Query(default=None, max_length=80),
+    experience_stage: str | None = Query(default=None, max_length=40),
     limit: int = Query(default=30, ge=1, le=60),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -231,6 +232,8 @@ def connect_search(
         blocked_ids |= members_only_ids(db)
     candidates = db.scalars(select(Profile).where(Profile.user_id != (user.id if user else -1))).all()
     ranked = []
+    extra_rows = db.scalars(select(ProfileExtra).where(ProfileExtra.user_id.in_([p.user_id for p in candidates]))).all() if candidates else []
+    experience_by_user = {x.user_id: x.experience_stage for x in extra_rows}
     boost = plans.boosts(db)
     loc = (location or "").strip().lower()
     selected_industry = (industry or "").strip().lower()
@@ -252,6 +255,9 @@ def connect_search(
         services = json.loads(showcase.services or "[]") if showcase else []
         portfolio = json.loads(showcase.portfolio or "[]") if showcase else []
         available = (showcase.availability or "") if showcase else ""
+        experience = experience_by_user.get(profile.user_id, "")
+        if experience_stage and experience_stage.lower() not in experience.lower():
+            continue
         service_text = " ".join(str(v) for item in services for v in (item.values() if isinstance(item, dict) else [item])).lower()
         portfolio_text = " ".join(str(v) for item in portfolio for v in (item.values() if isinstance(item, dict) else [item])).lower()
         fields["services"] = service_text
@@ -295,7 +301,7 @@ def connect_search(
             "headline": p.headline, "industry": p.industry, "role": p.role,
             "location": p.location, "skills": json.loads(p.skills or "[]"),
             "interests": json.loads(p.interests or "[]"), "about": p.about,
-            "services": services, "portfolio": portfolio, "availability": available,
+            "services": services, "portfolio": portfolio, "availability": available, "experience_stage": experience,
             "match_score": percent, "match_reason": reason, "matched_terms": matched,
         })
     extras = extras_for(db, [r["user_id"] for r in results])
