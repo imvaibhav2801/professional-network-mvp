@@ -51,3 +51,20 @@ def test_admin_flow(client):
         assert "sent" in client.post(f"{V1}/admin/test-email", headers=admin).json()
     finally:
         settings.admin_emails = ""
+
+
+def test_retention(client):
+    admin, admin_email = make(client, "Founder R")
+    user, _ = make(client, "Active R")
+    settings.admin_emails = admin_email
+    try:
+        client.post(f"{V1}/posts", headers=user, json={"body": "Hello retention", "topic": "General"})
+        client.post(f"{V1}/insights/activity", headers=user, json={"activity_type": "website", "duration_seconds": 60, "section": "Home"})
+        d = client.get(f"{V1}/admin/retention", headers=admin).json()
+        assert d["dau"] >= 1 and d["wau"] >= d["dau"] and d["mau"] >= d["wau"] and len(d["cohorts"]) == 8
+        cur = d["cohorts"][-1]
+        assert cur["size"] >= 2 and cur["weeks"][0]["week"] == 0 and cur["weeks"][0]["partial"] is True and cur["weeks"][0]["active"] >= 1
+        assert client.get(f"{V1}/admin/retention", headers=user).status_code == 403
+        assert client.get(f"{V1}/admin/retention", params={"weeks": 1}, headers=admin).status_code == 422
+    finally:
+        settings.admin_emails = ""

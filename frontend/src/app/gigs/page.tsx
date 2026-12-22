@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import SaveSearchButton from "@/components/SaveSearchButton";
 import { PendingReviews } from "@/components/Reviews";
 import AppHeader from "@/components/AppHeader";
 import { api, getToken } from "@/lib/api";
@@ -80,6 +81,7 @@ export default function GigsPage() {
         <input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} aria-label="Search jobs" placeholder="Search jobs" className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm sm:col-span-2" />
         <input value={filters.location} onChange={(e) => setFilters({ ...filters, location: e.target.value })} aria-label="Location" placeholder="Location" className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm" />
         <select value={filters.mode} onChange={(e) => setFilters({ ...filters, mode: e.target.value })} aria-label="Work type" className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Any work type</option><option value="on_site">On-site</option><option value="remote">Remote</option></select>
+        <div className="sm:col-span-3 lg:col-span-1"><SaveSearchButton type="gigs" query={filters.q} category={filters.category === "All" ? "" : filters.category} location={filters.location} /></div>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">{["All", ...cats].map((c) => <button key={c} type="button" onClick={() => setFilters({ ...filters, category: c })} aria-pressed={filters.category === c} className={`rounded-full border px-3 py-1 text-xs font-semibold ${filters.category === c ? "border-ink bg-ink text-white" : "border-line bg-surface text-soft hover:bg-surface-2"}`}>{c}</button>)}</div>
       <ul className="mt-4 space-y-3">{gigs === null ? <li className="text-sm text-muted">Loading…</li> : gigs.length ? gigs.map((g) => <Card key={g.id} g={g}>{g.is_mine ? <p className="mt-3 text-xs text-muted">This is your job. {g.responses} response{g.responses === 1 ? "" : "s"}.</p> : signedIn ? <RespondBox g={g} done={loadFind} /> : <a href="/login" className="mt-3 inline-block text-xs font-semibold underline">Sign in to respond</a>}</Card>) : <li className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">No open jobs match. Try fewer filters, or <button type="button" onClick={() => setTab("post")} className="font-semibold underline">post the first one</button>.</li>}</ul>

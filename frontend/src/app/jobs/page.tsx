@@ -1,4 +1,5 @@
 "use client";
+import SaveSearchButton from "@/components/SaveSearchButton";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import { api, getToken, signInUrl } from "@/lib/api";
@@ -189,6 +190,7 @@ export default function JobsPage() {
               <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search jobs" placeholder="Title, company or skill" className="h-11 rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none" />
               <input value={where} onChange={(e) => setWhere(e.target.value)} aria-label="Location" placeholder="City or Remote" className="h-11 rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none" />
               <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Job type">{["", ...EMPLOYMENT].map((t) => <button key={t || "all"} aria-pressed={kind === t} onClick={() => setKind(t)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${kind === t ? "border-ink bg-ink text-white" : "border-line text-soft"}`}>{t || "All types"}</button>)}</div>
+              <div className="sm:col-span-2"><SaveSearchButton type="jobs" query={q} location={where} /></div>
             </div>
             <div className="mt-4 grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
               <div className="space-y-2">

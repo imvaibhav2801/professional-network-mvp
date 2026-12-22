@@ -6,7 +6,7 @@ import { api, getToken } from "@/lib/api";
 type Check = { key: string; ok: boolean; label: string; detail: string };
 type Overview = { metrics: Record<string, number>; signups_14d: { day: string; count: number }[]; definitions: Record<string, string>; checks: Check[] };
 type Rep = { id: number; reason: string; details: string; created_at: string; reporter: string; reported: { user_id: number; name: string; suspended: boolean; other_reports: number }; action: { status: string; note: string } | null };
-const tabs = [["overview", "Overview"], ["reports", "Reports"], ["content", "Content"], ["members", "Members"], ["inquiries", "Investor enquiries"], ["log", "Audit log"]] as const;
+const tabs = [["overview", "Overview"], ["retention", "Retention"], ["reports", "Reports"], ["content", "Content"], ["members", "Members"], ["inquiries", "Investor enquiries"], ["log", "Audit log"]] as const;
 const box = "rounded-2xl border border-line bg-surface p-5 shadow-sm";
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 const when = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z").toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -14,12 +14,13 @@ const LABELS: Record<string, string> = { members: "Members", new_7d: "New this w
 
 export default function AdminPage() {
   const [ok, setOk] = useState<boolean | null>(null), [tab, setTab] = useState<(typeof tabs)[number][0]>("overview"), [msg, setMsg] = useState("");
-  const [ov, setOv] = useState<Overview | null>(null), [reps, setReps] = useState<Rep[]>([]), [repFilter, setRepFilter] = useState("open"), [posts, setPosts] = useState<any[]>([]), [users, setUsers] = useState<any[]>([]), [inq, setInq] = useState<any[]>([]), [log, setLog] = useState<any[]>([]), [q, setQ] = useState("");
+  const [ret, setRet] = useState<any>(null), [ov, setOv] = useState<Overview | null>(null), [reps, setReps] = useState<Rep[]>([]), [repFilter, setRepFilter] = useState("open"), [posts, setPosts] = useState<any[]>([]), [users, setUsers] = useState<any[]>([]), [inq, setInq] = useState<any[]>([]), [log, setLog] = useState<any[]>([]), [q, setQ] = useState("");
   useEffect(() => { if (!getToken()) { setOk(false); return; } api<{ is_admin: boolean }>("/admin/me").then((d) => setOk(d.is_admin)).catch(() => setOk(false)); }, []);
   const load = useCallback(() => {
     if (!ok) return;
     const run = (p: Promise<any>, set: (v: any) => void) => p.then(set).catch((e) => setMsg(e instanceof Error ? e.message : "Could not load."));
     if (tab === "overview") run(api("/admin/overview"), setOv);
+    if (tab === "retention") run(api("/admin/retention?weeks=8"), setRet);
     if (tab === "reports") run(api(`/admin/reports?status=${repFilter}`), setReps);
     if (tab === "content") run(api(`/admin/posts?q=${encodeURIComponent(q)}`), setPosts);
     if (tab === "members") run(api(`/admin/users?q=${encodeURIComponent(q)}`), setUsers);
@@ -44,6 +45,18 @@ export default function AdminPage() {
           <button onClick={() => act(() => api("/admin/test-email", { method: "POST" }), "Done.")} className="mt-3 rounded-lg border border-line px-4 py-2 text-xs font-semibold hover:bg-surface-2">Send me a test email</button></section>
         <section className={box}><h2 className="font-semibold">Usage</h2><dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">{Object.entries(ov.metrics).map(([k, v]) => <div key={k}><dd className="text-2xl font-semibold tabular-nums">{v.toLocaleString("en-IN")}</dd><dt className="text-xs text-soft">{LABELS[k] ?? k}</dt></div>)}</dl><p className="mt-4 text-xs text-muted">Active means: {ov.definitions.active_7d}</p></section>
         <section className={box}><h2 className="font-semibold">Sign-ups, last 14 days</h2><div className="mt-4 flex h-32 items-end gap-1.5" role="img" aria-label="Daily sign-ups">{ov.signups_14d.map((d) => <div key={d.day} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${d.day}: ${d.count}`}><span className="text-[10px] tabular-nums text-muted">{d.count || ""}</span><div className="w-full rounded-t bg-ink" style={{ height: `${Math.max(2, (d.count / max) * 90)}%`, opacity: d.count ? 1 : 0.15 }} /></div>)}</div><div className="mt-1 flex justify-between text-[10px] text-muted"><span>{ov.signups_14d[0].day}</span><span>{ov.signups_14d[13].day}</span></div></section>
+      </div>}
+
+      {tab === "retention" && ret && <div className="mt-5 space-y-5">
+        <section className={box}><h2 className="font-semibold">Active members</h2>
+          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">{([["dau", "Today"], ["wau", "Last 7 days"], ["mau", "Last 30 days"], ["total_members", "All members"], ["stickiness", "Daily ÷ monthly (%)"]] as const).map(([k, l]) => <div key={k}><dd className="text-2xl font-semibold tabular-nums">{ret[k] ?? "–"}</dd><dt className="text-xs text-soft">{l}</dt></div>)}</dl></section>
+        <section className={box}><h2 className="font-semibold">Weekly retention by sign-up week</h2>
+          <p className="mt-1 text-xs text-muted">Each row is the people who joined that week. Each column is the share who came back that many weeks later. Higher is better.</p>
+          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[560px] border-separate border-spacing-1 text-center text-xs"><thead><tr className="text-muted"><th className="text-left font-medium">Joined week of</th><th className="font-medium">Members</th>{Array.from({ length: 8 }, (_, i) => <th key={i} className="font-medium">{i === 0 ? "Week 0" : `+${i}`}</th>)}</tr></thead>
+            <tbody>{ret.cohorts.map((c: any) => <tr key={c.start}><td className="whitespace-nowrap text-left font-semibold">{c.label}</td><td className="tabular-nums">{c.size}</td>
+              {Array.from({ length: 8 }, (_, i) => { const w = c.weeks[i]; if (!w || w.pct === null) return <td key={i} className="rounded bg-surface-2 py-2 text-muted">{w ? "–" : ""}</td>;
+                return <td key={i} title={`${w.active} of ${c.size} active${w.partial ? " (week in progress)" : ""}`} className="rounded py-2 font-semibold tabular-nums" style={{ background: `rgba(11,11,11,${0.08 + (w.pct / 100) * 0.82})`, color: w.pct > 45 ? "#fff" : "#0b0b0b", opacity: w.partial ? 0.6 : 1 }}>{w.pct}%</td>; })}</tr>)}</tbody></table></div>
+          <p className="mt-4 text-xs text-muted">{ret.definition}</p></section>
       </div>}
 
       {tab === "reports" && <section className="mt-5"><div className="cl-tabs" role="tablist">{["open", "handled", "all"].map((k) => <button key={k} role="tab" aria-selected={repFilter === k} onClick={() => setRepFilter(k)} className="cl-tab capitalize">{k}</button>)}</div>

@@ -1,3 +1,6 @@
+"use client";
+import { T } from "@/lib/i18n";
+import { LanguageSwitcher } from "@/lib/i18n";
 import Logo from "@/components/Logo";
 
 const cols: { title: string; links: [string, string][] }[] = [
@@ -11,7 +14,7 @@ export default function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-line bg-white">
       <div className="border-b border-line bg-[#f6f8b4]"><div className="mx-auto flex max-w-[1180px] flex-col justify-between gap-6 px-4 py-9 sm:px-6 md:flex-row md:items-end">
-        <div><h2 className="text-2xl font-semibold tracking-tight">Let’s build connections that matter.</h2><p className="mt-2 text-sm text-soft">Questions, partnerships or feedback? Reach the founder directly.</p></div>
+        <div><h2 className="text-2xl font-semibold tracking-tight"><T>Let’s build connections that matter.</T></h2><p className="mt-2 text-sm text-soft"><T>Questions, partnerships or feedback? Reach the founder directly.</T></p></div>
         <div className="grid gap-1.5 text-sm md:min-w-[340px]">
           <p className="font-semibold">Vaibhav Agarwal <span className="font-normal text-soft">· Founder, Crosslore</span></p>
           <a href="tel:+918669174054" className="text-soft hover:text-ink hover:underline">Phone: +91 86691 74054</a>
@@ -20,15 +23,15 @@ export default function SiteFooter() {
         </div>
       </div></div>
       <div className="mx-auto grid max-w-[1180px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_repeat(4,1fr)]">
-        <div><Logo /><p className="mt-3 max-w-xs text-sm leading-6 text-soft">A professional network for people in every kind of work, in every field, to meet, learn and build together.</p></div>
+        <div><Logo /><p className="mt-3 max-w-xs text-sm leading-6 text-soft"><T>A professional network for people in every kind of work, in every field, to meet, learn and build together.</T></p></div>
         {cols.map((c) => (
           <nav key={c.title} aria-label={c.title}>
-            <h2 className="text-xs font-semibold text-muted">{c.title}</h2>
-            <ul className="mt-3 space-y-2">{c.links.map(([l, h]) => <li key={l}><a href={h} className="text-sm text-soft hover:text-ink hover:underline">{l}</a></li>)}</ul>
+            <h2 className="text-xs font-semibold text-muted"><T>{c.title}</T></h2>
+            <ul className="mt-3 space-y-2">{c.links.map(([l, h]) => <li key={l}><a href={h} className="text-sm text-soft hover:text-ink hover:underline"><T>{l}</T></a></li>)}</ul>
           </nav>
         ))}
       </div>
-      <div className="border-t border-line"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6"><span>© {new Date().getFullYear()} Crosslore. All rights reserved.</span><span>Built in India for the world’s workforce.</span></div></div>
+      <div className="border-t border-line"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6"><span>© {new Date().getFullYear()} Crosslore. All rights reserved.</span><LanguageSwitcher/></div></div>
     </footer>
   );
 }

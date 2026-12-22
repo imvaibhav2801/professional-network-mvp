@@ -187,3 +187,57 @@ def inquiries(_: User = Depends(require_admin), db: Session = Depends(get_db)):
 def log(_: User = Depends(require_admin), db: Session = Depends(get_db)):
     return [{"id": l.id, "admin": _name(db, l.admin_id), "action": l.action, "target": f"{l.target_type} {l.target_id}", "note": l.note, "at": l.created_at}
             for l in db.scalars(select(ModerationLog).order_by(ModerationLog.id.desc()).limit(100)).all()]
+
+
+# ---------------------------------------------------------------- retention
+
+def _activity_days(db: Session, since: datetime) -> dict[int, set]:
+    """user_id -> set of UTC dates on which they did something. Time spent in the app counts, and so does posting, messaging or connecting."""
+    from app.models import ProfessionalActivityMetric
+    days: dict[int, set] = {}
+    sources = ((ProfessionalActivityMetric.user_id, ProfessionalActivityMetric.created_at), (Post.author_id, Post.created_at),
+               (Message.sender_id, Message.created_at), (ConnectionRequest.sender_id, ConnectionRequest.created_at))
+    for col, ts in sources:
+        for uid, at in db.execute(select(col, ts).where(ts >= since)).all():
+            days.setdefault(uid, set()).add((at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).date())
+    return days
+
+
+@router.get("/retention")
+def retention(weeks: int = Query(8, ge=2, le=12), _: User = Depends(require_admin), db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    this_monday = today - timedelta(days=today.weekday())
+    first_monday = this_monday - timedelta(weeks=weeks - 1)
+    since = datetime.combine(first_monday, datetime.min.time(), tzinfo=timezone.utc)
+    days = _activity_days(db, since - timedelta(days=1))
+
+    def active_between(uid: int, start, end) -> bool:
+        return any(start <= d <= end for d in days.get(uid, ()))
+
+    cohorts = []
+    users = db.execute(select(User.id, User.created_at).where(User.created_at >= since)).all()
+    by_week: dict = {}
+    for uid, created in users:
+        c = (created if created.tzinfo else created.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).date()
+        by_week.setdefault(c - timedelta(days=c.weekday()), []).append(uid)
+    for i in range(weeks):
+        start = first_monday + timedelta(weeks=i)
+        members = by_week.get(start, [])
+        elapsed = (this_monday - start).days // 7  # whole weeks since the cohort week
+        row = []
+        for k in range(elapsed + 1):
+            ws, we = start + timedelta(weeks=k), start + timedelta(weeks=k, days=6)
+            n = sum(1 for uid in members if active_between(uid, ws, we))
+            row.append({"week": k, "active": n, "pct": round(100 * n / len(members)) if members else None, "partial": ws == this_monday})
+        cohorts.append({"start": start.isoformat(), "label": start.strftime("%d %b"), "size": len(members), "weeks": row})
+
+    def distinct_active(span: int) -> int:
+        lo = today - timedelta(days=span - 1)
+        return sum(1 for ds in days.values() if any(d >= lo for d in ds))
+
+    total = int(db.scalar(select(func.count(User.id))) or 0)
+    dau, wau, mau = distinct_active(1), distinct_active(7), distinct_active(30)
+    return {"as_of": now.isoformat(), "total_members": total, "dau": dau, "wau": wau, "mau": mau, "stickiness": round(100 * dau / mau) if mau else None,
+            "cohorts": cohorts,
+            "definition": "A member counts as active on a day if they spent time in the app, posted, sent a message or sent a connection request. Retention is the share of each sign-up week's cohort that was active in each later week. The current week is partial."}

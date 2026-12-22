@@ -1,5 +1,6 @@
 "use client";
 import AppHeader from "@/components/AppHeader";
+import { useT } from "@/lib/i18n";
 import Logo from "@/components/Logo";
 import Constellation from "@/components/Constellation";
 import {Icon} from "@/components/Icon";
@@ -27,6 +28,7 @@ const starterGroups:Group[]=[
 ];
 function Avatar({name,size="md"}:{name:string;size?:"sm"|"md"|"lg"}){const initials=name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase();return <div className={`flex shrink-0 items-center justify-center rounded-full bg-surface-2 font-semibold text-accent-ink ${size==="lg"?"h-12 w-12 text-sm":size==="sm"?"h-8 w-8 text-xs":"h-10 w-10 text-xs"}`}>{initials||"CL"}</div>}
 export default function Home(){
+ const {t}=useT();
  const [section,setSection]=useState("Feed"),[posts,setPosts]=useState<Post[]>(demoPosts),[draft,setDraft]=useState(""),[topic,setTopic]=useState("General"),[groups,setGroups]=useState<Group[]>(starterGroups),[groupName,setGroupName]=useState(""),[groupAbout,setGroupAbout]=useState(""),[groupCategory,setGroupCategory]=useState("Professional networking"),[groupAudience,setGroupAudience]=useState("Open to everyone"),[groupFormat,setGroupFormat]=useState("Online community"),[showGroup,setShowGroup]=useState(false),[joined,setJoined]=useState<string[]>([]),[notice,setNotice]=useState(""),[query,setQuery]=useState(""),[loading,setLoading]=useState(false),[userName,setUserName]=useState("Your profile"),[reputation,setReputation]=useState<Reputation|null>(null),[savedPostIds,setSavedPostIds]=useState<number[]>([]),[meId,setMeId]=useState<number|null>(null),[tag,setTag]=useState(""),[attachments,setAttachments]=useState<File[]>([]),[uploadProgress,setUploadProgress]=useState(""),[signedIn,setSignedIn]=useState(false),[mine,setMine]=useState<{id:number;headline:string}|null>(null);
  const token=()=>typeof window!=="undefined"?localStorage.getItem("crosslore_token")||"": "";
  useEffect(()=>{const saved=localStorage.getItem("crosslore-groups");if(saved){try{setGroups(JSON.parse(saved))}catch{}}const n=localStorage.getItem("crosslore-user-name");if(n)setUserName(n);const auth=localStorage.getItem("crosslore_token");setSignedIn(!!auth);if(auth){fetch(`${API}/api/v1/profiles/me`,{headers:{Authorization:`Bearer ${auth}`}}).then(r=>r.ok?r.json():null).then(d=>{if(d){setUserName(d.display_name||"Your profile");setMine({id:d.id,headline:d.headline||d.role||""});}}).catch(()=>{});fetch(`${API}/api/v1/professional/saved-posts`,{headers:{Authorization:`Bearer ${auth}`}}).then(r=>r.ok?r.json():[]).then(d=>{if(Array.isArray(d))setSavedPostIds(d.map((x:any)=>x.id))}).catch(()=>{});fetch(`${API}/api/v1/profiles/reputation/me`,{headers:{Authorization:`Bearer ${auth}`}}).then(r=>r.ok?r.json():null).then(d=>{if(d)setReputation(d)}).catch(()=>{});fetch(`${API}/api/v1/groups`,{headers:{Authorization:`Bearer ${auth}`}}).then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d)){setGroups(d.map((g:any)=>({id:String(g.id),name:g.name,about:g.description,members:g.members,category:g.category,joined:g.joined})));setJoined(d.filter((g:any)=>g.joined).map((g:any)=>String(g.id)))}}).catch(()=>{})}if(auth){fetch(`${API}/api/v1/auth/me`,{headers:{Authorization:`Bearer ${auth}`}}).then(r=>r.ok?r.json():null).then(d=>d&&setMeId(d.id)).catch(()=>{});}},[]);
@@ -52,11 +54,11 @@ export default function Home(){
   <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)]">
    <div>
     <p className="cl-status"><i/>Crosslore AI is ready. Ask for anyone, in any field.</p>
-    <h1 className="mt-5 max-w-[640px] text-[38px] font-semibold leading-[1.04] sm:text-[56px]">Find the right people, ideas and opportunities—across every field.</h1>
-    <p className="mt-5 max-w-[520px] text-base leading-7 text-soft">Crosslore is an AI-powered professional discovery and collaboration network for students, professionals, freelancers, creators, mentors and service providers. Describe what you need and discover expertise beyond your usual industry.</p>
+    <h1 className="mt-5 max-w-[640px] text-[38px] font-semibold leading-[1.04] sm:text-[56px]">{t("Find the right people, ideas and opportunities—across every field.")}</h1>
+    <p className="mt-5 max-w-[520px] text-base leading-7 text-soft">{t("Crosslore is an AI-powered professional discovery and collaboration network for students, professionals, freelancers, creators, mentors and service providers. Describe what you need and discover expertise beyond your usual industry.")}</p>
     <form action="/connect" method="get" className="cl-prompt mt-7 max-w-[620px]">
      <input name="q" required minLength={3} autoComplete="off" aria-label="Describe who you need" placeholder="I need a designer who understands healthcare"/>
-     <button type="submit">Find people</button>
+     <button type="submit">{t("Find people")}</button>
     </form>
     <div className="mt-4 flex max-w-[620px] flex-wrap gap-2">{["A mentor in product management","A photographer for an event","A co-founder who understands sales"].map(x=><a key={x} className="cl-example" href={"/connect?q="+encodeURIComponent(x)}>{x}</a>)}</div>
     <a href="/discover" className="mt-6 inline-block text-sm text-soft underline underline-offset-4 hover:text-ink">Or browse people on Discover</a>

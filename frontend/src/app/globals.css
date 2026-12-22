@@ -147,9 +147,6 @@ h1,h2,h3,.cl-logo {color:#080808!important}
 .cl-legend i {box-shadow:0 0 0 2px rgba(0,0,0,.05)}
 ::selection {background:rgba(225,255,0,.55)!important;color:#080808!important}
 /* Replace lingering purple/blue utility accents with the new monochrome-yellow identity. */
-.text-indigo-400,.text-indigo-500,.text-indigo-600,.text-violet-400,.text-violet-500,.text-violet-600 {color:#111!important}
-.bg-indigo-500,.bg-indigo-600,.bg-violet-500,.bg-violet-600 {background-color:#e1ff00!important;color:#080808!important}
-.border-indigo-400,.border-indigo-500,.border-violet-400,.border-violet-500 {border-color:#d9ed00!important}
 @media(max-width:640px){.cl-hero::before{background:linear-gradient(130deg,rgba(255,255,0,.32),rgba(255,255,255,.9))!important}}
 
 
@@ -177,7 +174,6 @@ h1,h2,h3,.cl-logo {color:#080808!important}
 .cl-shell nav button[aria-pressed="true"] svg,
 .cl-shell nav button[aria-current="page"] svg { color:#fff!important; }
 .cl-shell nav button:hover { color:#080808; }
-.focus\\:ring-indigo-500:focus,.focus\\:ring-violet-500:focus { --tw-ring-color:#050505!important; }
 
 
 /* Refined borders: use outlines only on interactive controls and distinct content cards. */
