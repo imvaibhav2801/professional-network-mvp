@@ -1,0 +1,29 @@
+name: Crosslore privacy retention cleanup
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Purge expired authentication tokens and old terminal email records
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APP_ENV: production
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::warning::Retention cleanup skipped. Add DATABASE_URL to repository Actions secrets."
+            exit 0
+          fi
+          cd backend
+          PYTHONPATH=. python -m app.workers.retention_worker
