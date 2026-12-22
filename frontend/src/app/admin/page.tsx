@@ -6,7 +6,7 @@ import { api, getToken } from "@/lib/api";
 type Check = { key: string; ok: boolean; label: string; detail: string };
 type Overview = { metrics: Record<string, number>; signups_14d: { day: string; count: number }[]; definitions: Record<string, string>; checks: Check[] };
 type Rep = { id: number; reason: string; details: string; created_at: string; reporter: string; reported: { user_id: number; name: string; suspended: boolean; other_reports: number }; action: { status: string; note: string } | null };
-const tabs = [["overview", "Overview"], ["retention", "Retention"], ["payments", "Payments"], ["reports", "Reports"], ["content", "Content"], ["members", "Members"], ["inquiries", "Investor enquiries"], ["log", "Audit log"]] as const;
+const tabs = [["overview", "Overview"], ["retention", "Retention"], ["payments", "Payments"], ["reports", "Reports"], ["content", "Content"], ["stories", "Progress stories"], ["members", "Members"], ["inquiries", "Investor enquiries"], ["log", "Audit log"]] as const;
 const box = "rounded-2xl border border-line bg-surface p-5 shadow-sm";
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 const when = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z").toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -14,7 +14,7 @@ const LABELS: Record<string, string> = { members: "Members", new_7d: "New this w
 
 export default function AdminPage() {
   const [ok, setOk] = useState<boolean | null>(null), [tab, setTab] = useState<(typeof tabs)[number][0]>("overview"), [msg, setMsg] = useState("");
-  const [ret, setRet] = useState<any>(null), [led, setLed] = useState<any>(null), [ov, setOv] = useState<Overview | null>(null), [reps, setReps] = useState<Rep[]>([]), [repFilter, setRepFilter] = useState("open"), [posts, setPosts] = useState<any[]>([]), [users, setUsers] = useState<any[]>([]), [inq, setInq] = useState<any[]>([]), [log, setLog] = useState<any[]>([]), [q, setQ] = useState("");
+  const [ret, setRet] = useState<any>(null), [led, setLed] = useState<any>(null), [ov, setOv] = useState<Overview | null>(null), [reps, setReps] = useState<Rep[]>([]), [repFilter, setRepFilter] = useState("open"), [posts, setPosts] = useState<any[]>([]), [stories, setStories] = useState<any[]>([]), [users, setUsers] = useState<any[]>([]), [inq, setInq] = useState<any[]>([]), [log, setLog] = useState<any[]>([]), [q, setQ] = useState("");
   useEffect(() => { if (!getToken()) { setOk(false); return; } api<{ is_admin: boolean }>("/admin/me").then((d) => setOk(d.is_admin)).catch(() => setOk(false)); }, []);
   const load = useCallback(() => {
     if (!ok) return;
@@ -23,7 +23,7 @@ export default function AdminPage() {
     if (tab === "retention") run(api("/admin/retention?weeks=8"), setRet);
     if (tab === "payments") run(api("/payments/admin/ledger"), setLed);
     if (tab === "reports") run(api(`/admin/reports?status=${repFilter}`), setReps);
-    if (tab === "content") run(api(`/admin/posts?q=${encodeURIComponent(q)}`), setPosts);
+    if (tab === "content") run(api(`/admin/posts?q=${encodeURIComponent(q)}`), setPosts);\n    if (tab === "stories") run(api(`/admin/stories?q=${encodeURIComponent(q)}`), setStories);
     if (tab === "members") run(api(`/admin/users?q=${encodeURIComponent(q)}`), setUsers);
     if (tab === "inquiries") run(api("/admin/inquiries"), setInq);
     if (tab === "log") run(api("/admin/log"), setLog);
@@ -76,6 +76,10 @@ export default function AdminPage() {
       {tab === "content" && <section className="mt-5"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts" aria-label="Search posts" className={field + " w-full max-w-sm"} />
         <ul className="mt-4 space-y-3">{posts.map((p) => <li key={p.id} className={box + " flex items-start justify-between gap-4"}><div className="min-w-0"><p className="text-xs text-muted">{p.author} · {when(p.created_at)}</p><p className="mt-1 whitespace-pre-line break-words text-sm">{p.body}</p></div><button onClick={() => { if (window.confirm("Remove this post permanently?")) act(() => api(`/admin/posts/${p.id}?note=${encodeURIComponent("Removed by admin")}`, { method: "DELETE" }), "Post removed."); }} className="shrink-0 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-rose-700">Remove</button></li>)}</ul>
         {!posts.length && <p className="mt-4 text-sm text-muted">No posts found.</p>}</section>}
+
+      {tab === "stories" && <section className="mt-5"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search progress stories" aria-label="Search progress stories" className={field + " w-full max-w-sm"} />
+        <ul className="mt-4 space-y-3">{stories.map((s) => <li key={s.id} className={box + " flex items-start justify-between gap-4"}><div className="min-w-0"><p className="text-xs text-muted">{s.author} · {s.milestone} · {when(s.created_at)}</p><p className="mt-1 font-semibold">{s.title}</p><p className="mt-2 whitespace-pre-line break-words text-sm text-soft">{s.body}</p><p className="mt-2 text-[11px] text-muted">Visibility: {s.visibility}</p></div><button onClick={() => { if (window.confirm("Remove this progress story permanently?")) act(() => api(`/admin/stories/${s.id}?note=${encodeURIComponent("Removed by admin")}`, { method: "DELETE" }), "Progress story removed."); }} className="shrink-0 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-rose-700">Remove</button></li>)}</ul>
+        {!stories.length && <p className="mt-4 text-sm text-muted">No progress stories found.</p>}</section>}
 
       {tab === "members" && <section className="mt-5"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" aria-label="Search members" className={field + " w-full max-w-sm"} />
         <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">{users.map((u) => <li key={u.user_id} className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="truncate text-sm font-semibold">{u.name || "No profile"}{u.suspended && <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] text-rose-700">Suspended</span>}</p><p className="truncate text-xs text-muted">{u.email} · joined {when(u.joined)}</p></div>
