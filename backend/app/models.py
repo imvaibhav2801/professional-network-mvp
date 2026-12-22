@@ -1097,3 +1097,15 @@ class MentorRate(Base):
     __tablename__ = "mentor_rates"
     mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     price_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class PrivacyConsent(Base):
+    """Append-only record of a member's privacy and optional-processing choices."""
+    __tablename__ = "privacy_consents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(60), nullable=False)
+    granted: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    source: Mapped[str] = mapped_column(String(30), default="settings", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
