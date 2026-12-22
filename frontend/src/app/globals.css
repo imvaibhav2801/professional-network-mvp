@@ -196,7 +196,7 @@ main { animation:cl-fade-in .28s ease-out both; }
 }
 
 /* ---- 5. Dark theme ---------------------------------------------------------------------------------------------- */
-:root[data-theme="dark"] { color-scheme:dark; --color-base:#000; --color-surface:#101010; --color-surface-2:#1b1b1b; --color-chip:#292900; --color-line:#333; --color-ink:#fff; --color-soft:#e0e0e0; --color-muted:#a6a6a6; --color-accent:#ffff00; --color-accent-ink:#050505; --color-pulse:#e1ff00; --color-spark:#ffff00; }
+:root[data-theme="dark"] { color-scheme:dark; --color-base:#000; --color-surface:#101010; --color-surface-2:#1b1b1b; --color-chip:#292900; --color-line:#333; --color-ink:#fff; --color-soft:#e0e0e0; --color-muted:#a6a6a6; --color-accent:#ffff00; --color-accent-ink:#ffff00; --color-pulse:#e1ff00; --color-spark:#ffff00; }
 :root[data-theme="dark"] body { background:#000!important; color:#fff!important; }
 :root[data-theme="dark"] body::before { opacity:.22; background:radial-gradient(42rem 30rem at 8% 4%,rgba(255,255,0,.12),transparent 68%),radial-gradient(38rem 28rem at 94% 15%,rgba(225,255,0,.07),transparent 70%)!important; }
 :root[data-theme="dark"] h1, :root[data-theme="dark"] h2, :root[data-theme="dark"] h3 { color:#fff!important; }
@@ -221,11 +221,25 @@ main { animation:cl-fade-in .28s ease-out both; }
 :root[data-theme="dark"] [role="tab"][aria-selected="true"], :root[data-theme="dark"] .cl-tab[aria-selected="true"] { background:#ffff00!important; color:#050505!important; border-color:#ffff00!important; }
 :root[data-theme="dark"] [role="tab"][aria-selected="false"], :root[data-theme="dark"] .cl-tab[aria-selected="false"] { color:#ddd!important; }
 :root[data-theme="dark"] .bg-ink, :root[data-theme="dark"] .bg-ink * { color:#050505!important; }
+:root[data-theme="dark"] .text-\[\#4a5a78\] { color:#a6a6a6!important; }
 :root[data-theme="dark"] a:hover { color:#ffff00; }
 :root[data-theme="dark"] ::selection { background:rgba(255,255,0,.4)!important; color:#fff!important; }
 :root[data-theme="dark"] .cl-status, :root[data-theme="dark"] .cl-legend { color:#bbb!important; }
 :root[data-theme="dark"] .cl-match-card { background:rgba(16,16,16,.97)!important; color:#fff!important; border-color:#444!important; }
 :root[data-theme="dark"] .cl-match-card p:first-child { color:#fff!important; }
+
+/* Dark contrast fixes: text that assumed a light page, or a yellow panel, gets a readable colour. */
+:root[data-theme="dark"] .cl-topbar nav a[aria-current="page"], :root[data-theme="dark"] .cl-topbar nav button[aria-expanded="true"] { color:#ffff00!important; border-color:#ffff00!important; }
+:root[data-theme="dark"] .bg-\[\#f6f8b4\] { background:#171700!important; }
+/* Yellow panels read black-on-yellow, whatever text colour the markup picked. */
+:root[data-theme="dark"] :is(.bg-accent, .bg-accent-grad, .bg-\[\#ffff00\], .bg-\[\#f4ff3c\]), :root[data-theme="dark"] :is(.bg-accent, .bg-accent-grad, .bg-\[\#ffff00\], .bg-\[\#f4ff3c\]) * { color:#050505!important; }
+:root[data-theme="dark"] :is(.bg-accent, .bg-accent-grad, .bg-\[\#ffff00\], .bg-\[\#f4ff3c\]) :is(.bg-surface, .bg-white, .bg-black), :root[data-theme="dark"] :is(.bg-accent, .bg-accent-grad, .bg-\[\#ffff00\], .bg-\[\#f4ff3c\]) :is(.bg-surface, .bg-white, .bg-black) * { color:#fff!important; }
+:root[data-theme="dark"] .cl-tab[aria-selected="true"] .cl-count { color:#050505!important; background:rgba(0,0,0,.12); border-color:rgba(0,0,0,.35); }
+
+/* Light theme: black panels keep white headings, and the yellow hero keeps dark text, whatever colour the markup chose. */
+:root:not([data-theme="dark"]) :is(.bg-accent-grad, .bg-black, .bg-\[\#111827\]) :is(h1,h2,h3) { color:#fff!important; }
+:root:not([data-theme="dark"]) .bg-\[\#ffff00\] * { color:#080808; }
+:root:not([data-theme="dark"]) .bg-\[\#ffff00\] :is(.bg-black, .bg-accent-grad), :root:not([data-theme="dark"]) .bg-\[\#ffff00\] :is(.bg-black, .bg-accent-grad) * { color:#fff; }
 
 /* Black panels inside the light theme keep their headings white. */
 .cl-on-dark h1, .cl-on-dark h2, .cl-on-dark h3 { color:#fff!important; }

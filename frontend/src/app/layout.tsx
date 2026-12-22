@@ -4,6 +4,7 @@ import "./globals.css";
 import NavigationProgress from "@/components/NavigationProgress";
 import ActivityTracker from "@/components/ActivityTracker";
 import { I18nProvider } from "@/lib/i18n";
+import ThemeKeeper from "@/components/ThemeKeeper";
 
 const siteUrl = "https://crosslore.vercel.app";
 
@@ -85,5 +86,5 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous"/>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"/>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}/>
-  </head><body><I18nProvider><NavigationProgress/><ActivityTracker/>{children}<PwaBoot/></I18nProvider></body></html>;
+  </head><body><I18nProvider><ThemeKeeper/><NavigationProgress/><ActivityTracker/>{children}<PwaBoot/></I18nProvider></body></html>;
 }
