@@ -5,7 +5,7 @@ from app.core.config import settings
 
 log = logging.getLogger("crosslore.email")
 
-def send_email(to: str, subject: str, body: str) -> bool:
+def send_email(to: str, subject: str, body: str, headers: dict[str, str] | None = None) -> bool:
     """Send a plain-text email. Returns False when SMTP is not configured or sending fails.
     Message bodies contain one-time links, so they are never logged."""
     if not settings.smtp_host:
@@ -15,6 +15,8 @@ def send_email(to: str, subject: str, body: str) -> bool:
     message["From"] = settings.smtp_from
     message["To"] = to
     message["Subject"] = subject
+    for name, value in (headers or {}).items():
+        message[name] = value
     message.set_content(body)
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:

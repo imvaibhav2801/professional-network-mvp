@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 43200
     frontend_url: str = "http://localhost:3000"
+    # Public address of this API. Used in email headers that mail apps call directly (one-click unsubscribe).
+    backend_url: str = "https://professional-network-mvp.onrender.com"
     gemini_api_key: str = ""
     # Comma-separated account emails allowed to review verification requests.
     verification_admin_emails: str = ""

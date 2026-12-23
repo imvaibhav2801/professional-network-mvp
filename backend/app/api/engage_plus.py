@@ -72,6 +72,16 @@ def refresh_alerts(user: User = Depends(get_current_user), db: Session = Depends
 
 # ------------------------------------------------------------ digest
 
+def _unsub_token(user_id: int) -> str:
+    return hmac.new(settings.jwt_secret.encode(), f"digest-unsub:{user_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def unsubscribe_links(user: User) -> tuple[str, str]:
+    """(page for people, API address for mail apps). The token only proves the link came from us; it can only switch the digest off."""
+    q = f"u={user.id}&t={_unsub_token(user.id)}"
+    return f"{settings.frontend_url.rstrip('/')}/unsubscribe?{q}", f"{settings.backend_url.rstrip('/')}{settings.api_v1_prefix}/engage/digest/unsubscribe?{q}"
+
+
 def build_digest(db: Session, user: User) -> dict:
     now = datetime.now(timezone.utc)
     week = now - timedelta(days=7)
@@ -98,8 +108,10 @@ def build_digest(db: Session, user: User) -> dict:
     todo = [i for i in completeness(db, user)["items"] if not i["done"]][:2]
     if todo: sections.append({"title": "Strengthen your profile", "lines": [f"{i['label']} (+{i['weight']}%)" for i in todo]})
     body = "\n\n".join(s["title"] + "\n" + "\n".join("  - " + l for l in s["lines"]) for s in sections) if sections else "A quiet week. Share a post or reach out to someone new, and your next digest will have more."
+    page, api_url = unsubscribe_links(user)
     return {"subject": "Your week on Crosslore", "sections": sections,
-            "text": f"Hi {name},\n\nHere is your week on Crosslore.\n\n{body}\n\nOpen Crosslore: {settings.frontend_url.rstrip('/')}\nChange or turn off these emails in the Engage page, under Email digest.\n"}
+            "headers": {"List-Unsubscribe": f"<{api_url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+            "text": f"Hi {name},\n\nHere is your week on Crosslore.\n\n{body}\n\nOpen Crosslore: {settings.frontend_url.rstrip('/')}\nChange or turn off these emails in the Engage page, under Email digest.\nUnsubscribe from these emails: {page}\n"}
 
 
 @router.get("/digest/content")
@@ -111,8 +123,23 @@ def digest_content(user: User = Depends(get_current_user), db: Session = Depends
 def digest_send_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     ratelimit.check(f"digest:{user.id}", 3, 86400)
     d = build_digest(db, user)
-    sent = send_email(user.email, d["subject"], d["text"])
+    sent = send_email(user.email, d["subject"], d["text"], d["headers"])
     return {"sent": sent, "message": "Digest sent to your email." if sent else "Email isn't set up on this server yet, so nothing was sent. Here is what it would say.", "digest": d}
+
+
+@router.post("/digest/unsubscribe")
+def digest_unsubscribe(u: int = Query(...), t: str = Query(...), db: Session = Depends(get_db)):
+    """Works without signing in, because it is opened from an email (and called by mail apps for one-click unsubscribe)."""
+    ratelimit.check(f"unsub:{u}", 20, 3600)
+    if not hmac.compare_digest(_unsub_token(u), t):
+        raise HTTPException(400, "This unsubscribe link isn't valid. Open Engage and turn the email digest off there.")
+    pref = db.get(DigestPreference, u)
+    if pref:
+        pref.email_enabled = False
+    elif db.get(User, u):
+        db.add(DigestPreference(user_id=u, cadence="weekly", email_enabled=False))
+    db.commit()
+    return {"ok": True}
 
 
 @router.post("/digest/run")
@@ -132,7 +159,7 @@ def digest_run(x_digest_secret: str = Header(default=""), db: Session = Depends(
             skipped += 1
             continue
         d = build_digest(db, user)
-        if d["sections"] and send_email(user.email, d["subject"], d["text"]):
+        if d["sections"] and send_email(user.email, d["subject"], d["text"], d["headers"]):
             db.add(DigestLog(user_id=user.id))
             sent += 1
         else:
