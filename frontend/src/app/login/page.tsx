@@ -4,6 +4,7 @@ import Logo from "@/components/Logo";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { safeNext } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 const accountPaths=["Student / Learner","Professional / Employee","Founder / Business owner","Freelancer / Consultant","Creator / Artist","Educator / Researcher","Skilled worker / Service provider","Organisation / Institution","Exploring opportunities","Other"];
 
@@ -11,6 +12,7 @@ const API = (process.env.NEXT_PUBLIC_API_URL || "https://professional-network-mv
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useT();
   const [mode, setMode] = useState<"register" | "login">("register");
   const [name, setName] = useState("");
   const [accountPath,setAccountPath]=useState("");
@@ -83,7 +85,7 @@ export default function LoginPage() {
       });
       const data = await response.json();
       if (!response.ok) {
-        if (data.detail === "two_factor_required") { setNeedOtp(true); setMessage("Enter the 6-digit code from your authenticator app, or a backup code."); setBusy(false); return; }
+        if (data.detail === "two_factor_required") { setNeedOtp(true); setMessage(t("Enter the 6-digit code from your authenticator app, or a backup code.")); setBusy(false); return; }
         throw new Error(data.detail || "Something went wrong. Please try again.");
       }
       localStorage.setItem("crosslore_token", data.access_token);
@@ -102,24 +104,24 @@ export default function LoginPage() {
         <Logo/>
         <section className="mt-8 rounded-2xl border border-line bg-surface p-7 shadow-sm">
           
-          <h1 className="mt-3 text-2xl font-bold">{mode === "register" ? "Create your account" : "Welcome back"}</h1>
-          <p className="mt-2 text-sm text-muted">Meet people beyond your industry and build meaningful professional relationships.</p>
+          <h1 className="mt-3 text-2xl font-bold">{mode === "register" ? t("Create your account") : t("Welcome back")}</h1>
+          <p className="mt-2 text-sm text-muted">{t("Meet people beyond your industry and build meaningful professional relationships.")}</p>
           <div className="mt-6 grid grid-cols-2 rounded-lg bg-chip p-1 text-sm">
-            <button type="button" onClick={() => { setMode("register"); setMessage(""); }} className={`rounded-md py-2 ${mode === "register" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>Create account</button>
-            <button type="button" onClick={() => { setMode("login"); setMessage(""); }} style={mode === "login" ? { backgroundColor: "#050505", color: "#ffffff" } : undefined} className={`rounded-md py-2 ${mode === "login" ? "font-semibold shadow-sm" : "text-muted"}`}>Sign in</button>
+            <button type="button" onClick={() => { setMode("register"); setMessage(""); }} className={`rounded-md py-2 ${mode === "register" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>{t("Create account")}</button>
+            <button type="button" onClick={() => { setMode("login"); setMessage(""); }} style={mode === "login" ? { backgroundColor: "#050505", color: "#ffffff" } : undefined} className={`rounded-md py-2 ${mode === "login" ? "font-semibold shadow-sm" : "text-muted"}`}>{t("Sign in")}</button>
           </div>
-          {googleId && <div className="mb-5 mt-5"><div ref={googleBox} className="flex min-h-[44px] justify-center" /><div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div></div>}
+          {googleId && <div className="mb-5 mt-5"><div ref={googleBox} className="flex min-h-[44px] justify-center" /><div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />{t("or use email")}<span className="h-px flex-1 bg-line" /></div></div>}
           <form onSubmit={submit} className="mt-5 space-y-4">
-            {mode === "register" && <label className="block text-sm font-medium">Full name<input required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="Your name" /></label>}
-            {mode === "register" && <label className="block text-sm font-medium">I am joining Crosslore as<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">Choose your category</option>{accountPaths.map(x=><option key={x}>{x}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">You can add multiple roles and interests after creating your account.</span></label>}
-            <label className="block text-sm font-medium">Email address<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
-            <label className="block text-sm font-medium">Password<span className="relative mt-1.5 block"><input required minLength={8} type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="w-full rounded-lg border border-line py-2.5 pl-3 pr-16 outline-none focus:border-blue-400" placeholder={mode === "register" ? "At least 8 characters" : "Your password"} /><button type="button" onClick={() => setShowPassword(v => !v)} aria-pressed={showPassword} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-accent-ink">{showPassword ? "Hide" : "Show"}</button></span></label>
-          {mode === "login" && needOtp && <label className="mt-4 block text-sm font-medium">Authentication code<input required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={12} value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456 or backup code" className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-3 text-sm" /></label>}
-            <button disabled={busy} style={mode === "login" ? { backgroundColor: "#050505", backgroundImage: "none", color: "#ffffff" } : undefined} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
+            {mode === "register" && <label className="block text-sm font-medium">{t("Full name")}<input required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder={t("Your name")} /></label>}
+            {mode === "register" && <label className="block text-sm font-medium">{t("I am joining Crosslore as")}<select required={mode==="register"} value={accountPath} onChange={e=>setAccountPath(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"><option value="">{t("Choose your category")}</option>{accountPaths.map(x=><option key={x} value={x}>{t(x)}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">{t("You can add multiple roles and interests after creating your account.")}</span></label>}
+            <label className="block text-sm font-medium">{t("Email address")}<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 outline-none focus:border-blue-400" placeholder="you@example.com" /></label>
+            <label className="block text-sm font-medium">{t("Password")}<span className="relative mt-1.5 block"><input required minLength={8} type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="w-full rounded-lg border border-line py-2.5 pl-3 pr-16 outline-none focus:border-blue-400" placeholder={mode === "register" ? t("At least 8 characters") : t("Your password")} /><button type="button" onClick={() => setShowPassword(v => !v)} aria-pressed={showPassword} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-accent-ink">{showPassword ? t("Hide") : t("Show")}</button></span></label>
+          {mode === "login" && needOtp && <label className="mt-4 block text-sm font-medium">{t("Authentication code")}<input required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={12} value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("123456 or backup code")} className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-3 text-sm" /></label>}
+            <button disabled={busy} style={mode === "login" ? { backgroundColor: "#050505", backgroundImage: "none", color: "#ffffff" } : undefined} className="w-full rounded-lg bg-accent-grad px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? t("Please wait…") : mode === "register" ? t("Create account") : t("Sign in")}</button>
           </form>
-          {mode === "login" && <a href="/forgot-password" className="mt-3 block text-center text-xs font-semibold text-accent-ink underline">Forgot your password?</a>}
+          {mode === "login" && <a href="/forgot-password" className="mt-3 block text-center text-xs font-semibold text-accent-ink underline">{t("Forgot your password?")}</a>}
           {message && <p role="status" className="mt-4 rounded-lg bg-chip p-3 text-sm text-accent-ink">{message}</p>}
-          <p className="mt-5 text-xs leading-5 text-muted">By continuing, you agree to use Crosslore respectfully. Keep your password private.</p>
+          <p className="mt-5 text-xs leading-5 text-muted">{t("By continuing, you agree to use Crosslore respectfully. Keep your password private.")}</p>
         </section>
       </div>
     </main>

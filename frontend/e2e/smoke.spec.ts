@@ -69,3 +69,12 @@ test("unsubscribe page asks before doing anything", async ({ page }) => {
   await page.goto("/unsubscribe?u=1&t=abc");
   await expect(page.getByRole("button", { name: /unsubscribe/i })).toBeVisible();
 });
+
+test("login screen switches to Hindi and keeps working", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cl_lang", "hi"));
+  await page.goto("/login?mode=login");
+  await expect(page.getByRole("heading", { name: "वापसी पर स्वागत है" })).toBeVisible();
+  await expect(page.getByLabel("ईमेल पता")).toBeVisible();
+  await page.getByRole("button", { name: "दिखाएं" }).click();
+  await expect(page.getByRole("button", { name: "छुपाएं" })).toBeVisible();
+});
