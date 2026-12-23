@@ -5,6 +5,7 @@ import NavigationProgress from "@/components/NavigationProgress";
 import ActivityTracker from "@/components/ActivityTracker";
 import { I18nProvider } from "@/lib/i18n";
 import ThemeKeeper from "@/components/ThemeKeeper";
+import ConsentBanner from "@/components/ConsentBanner";
 
 const siteUrl = "https://crosslore.vercel.app";
 
@@ -80,11 +81,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   };
 
   return <html lang="en" suppressHydrationWarning><head>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3710136080354767" crossOrigin="anonymous"></script>
     <script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=JSON.parse(localStorage.getItem("crosslore_preferences")||"{}");var t=p.appearance||"light";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";}catch(e){document.documentElement.dataset.theme="light";}})();` }} />
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous"/>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"/>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}/>
-  </head><body><I18nProvider><ThemeKeeper/><NavigationProgress/><ActivityTracker/>{children}<PwaBoot/></I18nProvider></body></html>;
+  </head><body><I18nProvider><ThemeKeeper/><NavigationProgress/><ActivityTracker/>{children}<PwaBoot/><ConsentBanner/></I18nProvider></body></html>;
 }

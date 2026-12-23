@@ -31,7 +31,7 @@ export default function SiteFooter() {
           </nav>
         ))}
       </div>
-      <div className="border-t border-line"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6"><span>© {new Date().getFullYear()} Crosslore. All rights reserved.</span><LanguageSwitcher/></div></div>
+      <div className="border-t border-line"><div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6"><span>© {new Date().getFullYear()} Crosslore. All rights reserved.</span><span className="flex items-center gap-4"><button type="button" onClick={() => window.dispatchEvent(new Event("crosslore:cookie-settings"))} className="hover:text-ink hover:underline">Cookie settings</button><LanguageSwitcher/></span></div></div>
     </footer>
   );
 }

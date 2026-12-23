@@ -1,0 +1,71 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** Collects uncaught browser exceptions so a page that crashes on load fails its test. */
+function trackCrashes(page: Page) {
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  return crashes;
+}
+
+const PUBLIC_PAGES: [string, RegExp][] = [
+  ["/", /Crosslore/],
+  ["/pricing", /Premium/],
+  ["/login", /Sign in|Log in|Welcome/i],
+  ["/privacy", /Privacy Policy/],
+  ["/terms", /Terms/i],
+  ["/about", /Vaibhav/],
+  ["/discover", /./],
+];
+
+for (const [path, text] of PUBLIC_PAGES) {
+  test(`${path} loads without crashing`, async ({ page }) => {
+    const crashes = trackCrashes(page);
+    const res = await page.goto(path);
+    expect(res?.status()).toBeLessThan(400);
+    await expect(page.locator("body")).toContainText(text);
+    expect(crashes).toEqual([]);
+  });
+}
+
+test("unknown address shows the friendly not-found page", async ({ page }) => {
+  const res = await page.goto("/this-page-does-not-exist");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: /can’t find that page/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to home" })).toBeVisible();
+});
+
+test("ads stay off until the visitor agrees", async ({ page }) => {
+  const adRequests: string[] = [];
+  await page.route(/googlesyndication\.com/, (r) => { adRequests.push(r.request().url()); r.abort(); });
+  await page.goto("/");
+  const banner = page.getByTestId("consent-banner");
+  await expect(banner).toBeVisible();
+  expect(adRequests).toEqual([]);
+  await banner.getByRole("button", { name: "No thanks" }).click();
+  await expect(banner).toBeHidden();
+  await page.reload();
+  await expect(banner).toBeHidden();
+  expect(adRequests).toEqual([]);
+});
+
+test("agreeing loads ads, and the footer lets you change your mind", async ({ page }) => {
+  const adRequests: string[] = [];
+  await page.route(/googlesyndication\.com/, (r) => { adRequests.push(r.request().url()); r.abort(); });
+  await page.goto("/");
+  await page.getByTestId("consent-banner").getByRole("button", { name: "Allow ads" }).click();
+  await expect.poll(() => adRequests.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Cookie settings" }).first().click();
+  await expect(page.getByTestId("consent-banner")).toBeVisible();
+});
+
+test("dark theme choice is applied and survives hydration", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("crosslore_preferences", JSON.stringify({ appearance: "dark" })));
+  await page.goto("/pricing");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("unsubscribe page asks before doing anything", async ({ page }) => {
+  await page.goto("/unsubscribe?u=1&t=abc");
+  await expect(page.getByRole("button", { name: /unsubscribe/i })).toBeVisible();
+});

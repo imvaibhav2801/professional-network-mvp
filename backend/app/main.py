@@ -42,6 +42,7 @@ from app.api.data_rights import router as data_rights_router
 from app.api.scheduling import router as scheduling_router
 from app.api.insights import router as insights_router
 from app.api.learning import router as learning_router
+from app.api.client_errors import router as client_errors_router
 import app.models  # noqa: F401 - registers ORM models with Base.metadata
 
 if settings.sentry_dsn:
@@ -63,6 +64,7 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(client_errors_router, prefix=settings.api_v1_prefix)
 app.include_router(privacy_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(security_router, prefix=settings.api_v1_prefix)
