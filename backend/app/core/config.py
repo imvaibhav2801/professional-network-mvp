@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
     redis_url: str = ""
+    sentry_dsn: str = ""
+    # Optional S3-compatible object storage (AWS S3, Cloudflare R2, or MinIO).
+    object_storage_endpoint: str = ""
+    object_storage_bucket: str = ""
+    object_storage_region: str = "auto"
+    object_storage_access_key: str = ""
+    object_storage_secret_key: str = ""
+    object_storage_public_base_url: str = ""
     jitsi_domain: str = "meet.jit.si"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

@@ -5,27 +5,28 @@ on:
     - cron: "15 4 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   send-digests:
     runs-on: ubuntu-latest
     steps:
-      - name: Check digest configuration
-        env:
-          DIGEST_SECRET: ${{ secrets.DIGEST_SECRET }}
-        run: |
-          if [ -z "$DIGEST_SECRET" ]; then
-            echo "DIGEST_SECRET is not configured. Add it in repository Actions secrets to enable scheduled delivery."
-            exit 1
-          fi
-      - name: Run due digest deliveries
+      - name: Deliver due digests when configured
         env:
           DIGEST_SECRET: ${{ secrets.DIGEST_SECRET }}
           API_BASE_URL: ${{ vars.CROSSLORE_API_BASE_URL }}
         run: |
           set -euo pipefail
+          if [ -z "${DIGEST_SECRET:-}" ]; then
+            echo "::warning::Weekly digest delivery skipped. Add DIGEST_SECRET in repository Actions secrets to enable it."
+            exit 0
+          fi
           BASE="${API_BASE_URL:-https://professional-network-mvp.onrender.com}"
           BASE="${BASE%/}"
           curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 15 --max-time 90 \
             --request POST "$BASE/api/v1/engage/digest/run" \
             --header "X-Digest-Secret: $DIGEST_SECRET" \
             --header "Accept: application/json"

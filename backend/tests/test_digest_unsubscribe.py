@@ -43,3 +43,16 @@ def test_unsubscribe_turns_digest_off_without_signing_in(client):
     # A token for one member can't switch off another member's digest
     other = member(client)
     assert client.post(f"{V1}/engage/digest/unsubscribe?u={me_id(client, other)}&t={tok}").status_code == 400
+
+
+def test_queued_email_keeps_headers_for_the_worker(client):
+    from sqlalchemy import select
+    from app.db import SessionLocal
+    from app.models import EmailOutbox, EmailOutboxHeader
+    from app.services.email import send_email
+    to = f"q{uuid.uuid4().hex[:6]}@example.com"
+    assert send_email(to, "Subject", "Body", {"List-Unsubscribe": "<https://x/u>"})
+    with SessionLocal() as db:
+        row = db.scalar(select(EmailOutbox).where(EmailOutbox.recipient == to))
+        got = {h.name: h.value for h in db.scalars(select(EmailOutboxHeader).where(EmailOutboxHeader.outbox_id == row.id))}
+    assert got == {"List-Unsubscribe": "<https://x/u>"}

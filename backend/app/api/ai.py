@@ -433,3 +433,131 @@ async def growth_recommendations(payload: GrowthRequest, user: User = Depends(ge
         "profile_context": {"skills": person["skills"], "interests": person["interests"]},
         "message": "Add GEMINI_API_KEY to the backend environment to enable generative recommendations. Profile-based matching is active meanwhile."
     }
+
+
+
+class ExploreRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=500)
+    kinds: list[str] = Field(default_factory=lambda: ["people", "projects", "opportunities", "gigs", "agencies", "institutions", "courses", "communities"], max_length=8)
+    limit: int = Field(default=24, ge=1, le=60)
+
+
+@router.post("/explore")
+async def explore_crosslore(payload: ExploreRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Search the Crosslore ecosystem in one place with explainable, privacy-aware relevance."""
+    from datetime import date
+    from app.models import (
+        AgencyProfile, Block, CompanyPage, CourseProvider, Event, GigRequest,
+        Group, Institution, LearningCourse, Opportunity, Project,
+    )
+
+    blocked = set(db.scalars(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
+    blocked.update(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)).all())
+
+    # Expand the user's natural-language request when Gemini is configured. The
+    # deterministic term matcher below remains the safe and transparent fallback.
+    terms = set(re.findall(r"[a-z0-9+#.-]{2,}", payload.query.lower()))
+    expanded = await gemini_json(
+        "Extract up to 12 concise search keywords or phrases from this professional discovery request. "
+        "Do not answer the request. Return JSON exactly as {\"terms\":[\"keyword\"]}. "
+        "Keep specific skills, industries, roles and intended outcomes. Request: " + payload.query
+    )
+    if isinstance(expanded, dict) and isinstance(expanded.get("terms"), list):
+        for term in expanded["terms"][:12]:
+            if isinstance(term, str):
+                terms.update(re.findall(r"[a-z0-9+#.-]{2,}", term.lower()))
+
+    if not terms:
+        raise HTTPException(400, "Please include a skill, profession, topic or outcome to search for.")
+
+    requested = set(payload.kinds)
+    allowed = {"people", "projects", "opportunities", "gigs", "agencies", "institutions", "courses", "communities"}
+    requested &= allowed
+    results = []
+
+    def add(kind: str, item_id: int, title: str, subtitle: str, description: str, href: str, owner_id: int | None = None, verified: bool | None = None):
+        if kind not in requested or (owner_id is not None and owner_id in blocked):
+            return
+        haystack = " ".join([title or "", subtitle or "", description or ""]).lower()
+        hits = sorted(term for term in terms if term in haystack)
+        if not hits:
+            return
+        score = min(99, round(100 * len(hits) / max(4, len(terms))) + (12 if payload.query.lower() in haystack else 0))
+        results.append({
+            "kind": kind, "id": item_id, "title": (title or "Crosslore member")[:220],
+            "subtitle": (subtitle or "")[:240], "description": (description or "")[:420],
+            "score": score, "matched_terms": hits[:6],
+            "reason": "Matches your search on " + ", ".join(hits[:4]) + ".",
+            "href": href, "verified": verified,
+        })
+
+    if "people" in requested:
+        profiles = db.scalars(select(Profile).where(Profile.user_id != user.id).limit(500)).all()
+        for p in profiles:
+            try:
+                skills = json.loads(p.skills or "[]")
+                interests = json.loads(p.interests or "[]")
+                goals = json.loads(p.collaboration_goals or "[]")
+            except (TypeError, ValueError):
+                skills, interests, goals = [], [], []
+            add("people", p.id, p.display_name, " · ".join(x for x in [p.headline, p.role, p.industry, p.location] if x),
+                " ".join([p.about or "", *map(str, skills), *map(str, interests), *map(str, goals)]),
+                f"/profile/{p.id}", p.user_id)
+
+    if "projects" in requested:
+        for p in db.scalars(select(Project).where(Project.status == "open").order_by(Project.created_at.desc()).limit(300)).all():
+            try: skills = json.loads(p.skills_needed or "[]")
+            except (TypeError, ValueError): skills = []
+            add("projects", p.id, p.title, "Open collaboration project", " ".join([p.description or "", *map(str, skills)]),
+                "/collaboration", p.owner_id)
+
+    if "opportunities" in requested:
+        for o in db.scalars(select(Opportunity).order_by(Opportunity.created_at.desc()).limit(300)).all():
+            if o.deadline:
+                try:
+                    if date.fromisoformat(o.deadline[:10]) < date.today(): continue
+                except ValueError:
+                    pass
+            add("opportunities", o.id, o.title, " · ".join(x for x in [o.opportunity_type, o.category, o.organizer, o.location] if x),
+                " ".join([o.description or "", o.eligibility or ""]), "/opportunities", o.organizer_id, o.is_verified)
+
+    if "gigs" in requested:
+        for g in db.scalars(select(GigRequest).where(GigRequest.status == "open").order_by(GigRequest.created_at.desc()).limit(300)).all():
+            add("gigs", g.id, g.title, " · ".join(x for x in [g.category, g.mode, g.location, g.budget] if x),
+                g.description or "", "/gigs", g.poster_id)
+
+    if "agencies" in requested:
+        rows = db.execute(select(AgencyProfile, CompanyPage).join(CompanyPage, AgencyProfile.company_id == CompanyPage.id).limit(300)).all()
+        for a, c in rows:
+            try:
+                specialisations = json.loads(a.specialisations or "[]")
+                services = json.loads(a.services or "[]")
+            except (TypeError, ValueError):
+                specialisations, services = [], []
+            add("agencies", a.id, c.name, " · ".join(x for x in [c.tagline, c.industry, c.location] if x),
+                " ".join([c.about or "", *map(str, specialisations), *map(str, services)]), "/agencies", c.owner_id)
+
+    if "institutions" in requested:
+        for i in db.scalars(select(Institution).order_by(Institution.created_at.desc()).limit(300)).all():
+            add("institutions", i.id, i.name, " · ".join(x for x in [i.institution_type, i.location] if x),
+                i.description or "", "/institutions", i.owner_id)
+
+    if "courses" in requested:
+        rows = db.execute(select(LearningCourse, CourseProvider).join(CourseProvider, LearningCourse.provider_id == CourseProvider.id)
+                          .where(LearningCourse.status == "approved", CourseProvider.status == "approved").limit(300)).all()
+        for c, provider in rows:
+            try: tags = json.loads(c.tags or "[]")
+            except (TypeError, ValueError): tags = []
+            add("courses", c.id, c.title, " · ".join(x for x in [c.category, c.level, provider.name] if x),
+                " ".join([c.summary or "", *map(str, tags)]), "/learn", provider.owner_id, True)
+
+    if "communities" in requested:
+        for g in db.scalars(select(Group).order_by(Group.created_at.desc()).limit(300)).all():
+            add("communities", g.id, g.name, g.category, g.description or "", "/groups", g.owner_id)
+
+    results.sort(key=lambda item: (item["score"], item["kind"] == "people"), reverse=True)
+    return {
+        "mode": "gemini-expanded" if isinstance(expanded, dict) else "explainable-keyword-match",
+        "query": payload.query, "expanded_terms": sorted(terms)[:20],
+        "total": len(results), "results": results[:payload.limit],
+    }

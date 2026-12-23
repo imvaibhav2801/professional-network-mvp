@@ -1,10 +1,12 @@
 import InfoPage from "@/components/InfoPage";
 import type { Metadata } from "next";
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://crosslore.vercel.app").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: "Terms of Use | Crosslore",
   description: "Terms and community expectations for using Crosslore.",
-  alternates: { canonical: "https://crosslore.vercel.app/terms" },
+  alternates: { canonical: `${siteUrl}/terms` },
 };
 
 export default function Terms() {

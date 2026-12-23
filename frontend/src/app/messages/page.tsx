@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import Avatar from "@/components/Avatar";
-import { api, getToken } from "@/lib/api";
+import { API, api, getToken } from "@/lib/api";
 
 type Convo = { user_id: number; profile_id: number | null; display_name: string; headline?: string; last_message?: string; last_at?: string; unread: number };
 type Message = { id: number; sender_id: number; body: string; created_at: string };
@@ -53,8 +53,39 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!target) return;
     load().then(loadConvos);
-    const t = window.setInterval(() => { if (!document.hidden) load(); }, 6000);
-    return () => window.clearInterval(t);
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let retryTimer: number | null = null;
+    let retryDelay = 1000;
+    const connect = () => {
+      if (stopped) return;
+      const token = getToken();
+      if (!token) return;
+      const wsBase = API.replace(/^http/, "ws");
+      socket = new WebSocket(`${wsBase}/api/v1/messages/ws?token=${encodeURIComponent(token)}`);
+      socket.onopen = () => { retryDelay = 1000; };
+      socket.onmessage = (event) => {
+        try {
+          const incoming = JSON.parse(event.data) as Message & { type?: string };
+          if (incoming.type !== "message" || incoming.sender_id !== target) return;
+          setItems((current) => current.some((m) => m.id === incoming.id) ? current : [...current, incoming]);
+          setError("");
+          loadConvos();
+        } catch { /* ignore malformed socket frames */ }
+      };
+      socket.onclose = () => {
+        if (stopped) return;
+        retryTimer = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(15000, retryDelay * 2);
+      };
+      socket.onerror = () => socket?.close();
+    };
+    connect();
+    return () => {
+      stopped = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      socket?.close();
+    };
   }, [target, load, loadConvos]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [items.length]);
 

@@ -36,6 +36,11 @@ export default function JobsPage() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [applying, setApplying] = useState(false);
   const [cover, setCover] = useState("");
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [interviewFor, setInterviewFor] = useState<number | null>(null);
+  const [interviewAt, setInterviewAt] = useState("");
+  const [interviewUrl, setInterviewUrl] = useState("");
+  const [interviewNotes, setInterviewNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [mine, setMine] = useState<Posted[]>([]);
   const [openJob, setOpenJob] = useState<number | null>(null);
@@ -93,20 +98,40 @@ export default function JobsPage() {
     setSelected(id);
     setApplying(false);
     setCover("");
+    setResumeFile(null);
     setNote("");
   }
 
   async function apply() {
     if (!job) return;
+    if (resumeFile && (resumeFile.size > 8_000_000 || !["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(resumeFile.type))) {
+      setError("Resume must be a PDF or DOCX file under 8 MB.");
+      return;
+    }
     if (!getToken()) { window.location.href = signInUrl(); return; }
     setBusy(true);
     setError("");
     try {
       const params = cover.trim() ? `?cover_note=${encodeURIComponent(cover.trim())}` : "";
-      await api(`/ecosystem/jobs/${job.id}/applications${params}`, { method: "POST" });
+      const created = await api<{ id: number }>(`/ecosystem/jobs/${job.id}/applications${params}`, { method: "POST" });
+      let resumeError = "";
+      if (resumeFile) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read resume."));
+          reader.onerror = () => reject(new Error("Could not read resume."));
+          reader.readAsDataURL(resumeFile);
+        });
+        try {
+          await api(`/ecosystem/applications/${created.id}/resume`, { method: "POST", body: { data_url: dataUrl, filename: resumeFile.name } });
+        } catch (uploadError) {
+          resumeError = uploadError instanceof Error ? uploadError.message : "Resume upload failed.";
+        }
+      }
       setApplying(false);
       setCover("");
-      setNote(`Your application for ${job.title} was sent to ${job.company}. Track it under My applications.`);
+      setResumeFile(null);
+      setNote(`Your application for ${job.title} was sent to ${job.company}.${resumeFile && !resumeError ? " Your resume was attached." : ""}${resumeError ? " Your application was sent, but the resume could not be attached: " + resumeError : ""} Track it under My applications.`);
       await loadMine();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not send your application.");
@@ -162,6 +187,10 @@ export default function JobsPage() {
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4">
           <label className="block text-xs font-semibold text-soft">Add a note for {job.company} <span className="font-normal text-muted">(optional)</span>
             <textarea value={cover} onChange={(e) => setCover(e.target.value)} maxLength={3000} rows={4} placeholder="Why this role interests you, in a few lines. Your Crosslore profile is sent with it." className={field} />
+          </label>
+          <label className="mt-3 block text-xs font-semibold text-soft">Resume <span className="font-normal text-muted">(optional · PDF or DOCX · max 8 MB)</span>
+            <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setResumeFile(e.target.files?.[0] || null)} className="mt-1.5 block w-full text-xs" />
+            {resumeFile && <span className="mt-1 block text-xs text-muted">{resumeFile.name}</span>}
           </label>
           <div className="mt-3 flex gap-2"><button disabled={busy} onClick={apply} className="rounded-lg bg-accent-grad px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send application"}</button><button onClick={() => setApplying(false)} className="rounded-lg border border-line px-4 py-2.5 text-xs font-semibold">Cancel</button></div>
         </div>
@@ -263,7 +292,17 @@ export default function JobsPage() {
                           <select aria-label={`Status for ${a.name}`} value={a.status === "submitted" ? "" : a.status} onChange={(e) => e.target.value && decide(a.id, e.target.value)} className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs font-semibold"><option value="">New</option><option value="reviewing">In review</option><option value="shortlisted">Shortlisted</option><option value="hired">Hired</option><option value="rejected">Not selected</option></select>
                         </div>
                         {a.cover_note && <p className="mt-2 whitespace-pre-wrap text-sm text-soft">{a.cover_note}</p>}
-                        <a href={`/messages?to=${a.candidate_id}`} className="mt-2 inline-block text-xs font-semibold text-accent-ink underline">Message {a.name.split(" ")[0]}</a>
+                        <div className="mt-2 flex flex-wrap gap-3">
+                          <a href={`/messages?to=${a.candidate_id}`} className="inline-block text-xs font-semibold text-accent-ink underline">Message {a.name.split(" ")[0]}</a>
+                          <button type="button" onClick={async () => { try { const r = await api<{download_url:string}>(`/ecosystem/applications/${a.id}/resume`); window.location.assign(r.download_url); } catch (e) { setError(e instanceof Error ? e.message : "No resume is available."); } }} className="text-xs font-semibold text-accent-ink underline">View resume</button>
+                          <button type="button" onClick={() => { setInterviewFor(interviewFor === a.id ? null : a.id); setInterviewAt(""); setInterviewUrl(""); setInterviewNotes(""); }} className="text-xs font-semibold text-accent-ink underline">Schedule interview</button>
+                        </div>
+                        {interviewFor === a.id && <form onSubmit={async (e) => { e.preventDefault(); if (!interviewAt) return; try { await api(`/ecosystem/applications/${a.id}/interviews`, { method: "POST", body: { starts_at: new Date(interviewAt).toISOString(), meeting_url: interviewUrl, notes: interviewNotes } }); setNote(`Interview scheduled with ${a.name}.`); setInterviewFor(null); } catch (err) { setError(err instanceof Error ? err.message : "Could not schedule interview."); } }} className="mt-3 grid gap-2 rounded-lg border border-line bg-surface p-3">
+                          <label className="text-xs font-semibold">Interview date and time<input required type="datetime-local" value={interviewAt} onChange={(e) => setInterviewAt(e.target.value)} min={new Date(Date.now() + 600000).toISOString().slice(0,16)} className={field} /></label>
+                          <label className="text-xs font-semibold">Meeting link (optional)<input type="url" value={interviewUrl} onChange={(e) => setInterviewUrl(e.target.value)} placeholder="https://" className={field} /></label>
+                          <label className="text-xs font-semibold">Notes (optional)<textarea value={interviewNotes} onChange={(e) => setInterviewNotes(e.target.value)} maxLength={2000} rows={2} className={field} /></label>
+                          <button className="w-fit rounded-lg bg-accent-grad px-3 py-2 text-xs font-semibold text-white">Confirm interview</button>
+                        </form>}
                       </div>
                     ))}
                   </div>

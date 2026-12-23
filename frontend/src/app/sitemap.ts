@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { insights } from "./insights/content";
 
-const baseUrl = "https://crosslore.vercel.app";
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://crosslore.vercel.app").replace(/\/$/, "");
 
 export const revalidate = 3600;
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://professional-network-mvp.onrender.com").replace(/\/$/, "");

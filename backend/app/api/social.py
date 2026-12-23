@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_user
@@ -19,10 +19,13 @@ from app.core.config import settings
 from app.core.security import jwt
 from app.models import (Block, ConnectionRequest, Endorsement, Group, Message, Notification, Opportunity, Post, PostComment,
                         PostReaction, PostMedia, Profile, ProfileAvatar, ProfileShowcase, ProfileMeta, ProfileView, Project, Recommendation,
-                        ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember, ProfileExtra)
+                        ReputationEvent, SavedOpportunity, SavedPost, User, UserSettings, GroupMember, ProfileExtra, SecuritySession)
 from app.services.extras import extras_for
 from app.services.visibility import blocked_ids, can_view_profile, connected_ids, display_names, members_only_ids
 import json
+import io
+import uuid
+from app.services.storage import upload_object, create_download_url, delete_object, StorageNotConfigured
 
 router = APIRouter(tags=["social"])
 
@@ -89,13 +92,21 @@ def set_avatar(payload: dict = Body(...), user: User = Depends(get_current_user)
     content_type = _sniff(data)  # trust the bytes, not the label the browser sent
     if not content_type:
         raise HTTPException(422, "Choose a JPEG, PNG or WebP image.")
+    object_key = None
+    try:
+        object_key = upload_object(f"profiles/{user.id}/avatar/{uuid.uuid4().hex}", io.BytesIO(data), content_type)
+    except StorageNotConfigured:
+        pass
     row = db.scalar(select(ProfileAvatar).where(ProfileAvatar.user_id == user.id))
     if row:
-        row.content_type, row.data = content_type, data
+        if row.object_key:
+            try: delete_object(row.object_key)
+            except Exception: pass
+        row.content_type, row.data, row.object_key = content_type, (b"" if object_key else data), object_key
     else:
-        db.add(ProfileAvatar(user_id=user.id, content_type=content_type, data=data))
+        db.add(ProfileAvatar(user_id=user.id, content_type=content_type, data=(b"" if object_key else data), object_key=object_key))
     db.commit()
-    return {"status": "saved"}
+    return {"status": "saved", "storage": "object" if object_key else "database"}
 
 
 @router.delete("/profiles/me/avatar")
@@ -114,6 +125,8 @@ def get_avatar(profile_id: int, user: User | None = Depends(get_optional_user), 
     if not row:
         raise HTTPException(404, "No photo")
     members_only = profile.user_id in members_only_ids(db)
+    if row.object_key:
+        return RedirectResponse(create_download_url(row.object_key, 300), status_code=307)
     return Response(content=row.data, media_type=row.content_type, headers={
         "Cache-Control": "private, max-age=300" if members_only else "public, max-age=300",
         "X-Content-Type-Options": "nosniff",
@@ -222,6 +235,9 @@ def delete_recommendation(recommendation_id: int, user: User = Depends(get_curre
     row = db.get(Recommendation, recommendation_id)
     if not row or user.id not in (row.author_id, row.recipient_id):
         raise HTTPException(404, "Recommendation not found")
+    if row.object_key:
+        try: delete_object(row.object_key)
+        except Exception: pass
     db.delete(row)
     db.commit()
     return {"status": "deleted"}
@@ -348,14 +364,20 @@ async def inbox_websocket(websocket: WebSocket, token: str = Query(...)):
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
         user_id = int(payload.get("sub", ""))
-        with SessionLocal() as db:
-            account = db.get(User, user_id)
-            if not account or not account.is_active:
-                await websocket.close(code=4401)
-                return
+        session_id = payload.get("jti")
+        if not session_id:
+            await websocket.close(code=4401)
+            return
         previous = None
         while True:
             with SessionLocal() as db:
+                account = db.get(User, user_id)
+                session = db.get(SecuritySession, session_id)
+                if not account or not account.is_active or not session or session.user_id != user_id or session.revoked_at is not None:
+                    await websocket.close(code=4401)
+                    return
+                session.last_seen_at = datetime.now(timezone.utc)
+                db.commit()
                 counts = {
                     "messages": db.scalar(select(func.count()).select_from(Message).where(Message.receiver_id == user_id, Message.is_read.is_(False))) or 0,
                     "notifications": db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == user_id, Notification.is_read.is_(False))) or 0,
@@ -659,7 +681,12 @@ def upload_post_media(post_id: int, payload: dict = Body(...), user: User = Depe
     content_type = _post_media_type(data)
     if not content_type or content_type not in POST_MEDIA_LIMITS or len(data) > POST_MEDIA_LIMITS.get(content_type, 0):
         raise HTTPException(413, "Unsupported file or size limit exceeded. Photos: 8 MB; videos: 20 MB.")
-    row = PostMedia(post_id=post_id, content_type=content_type, filename=str(payload.get("filename", ""))[:180], alt_text=str(payload.get("alt_text", ""))[:300], data=data)
+    object_key = None
+    try:
+        object_key = upload_object(f"posts/{post_id}/{uuid.uuid4().hex}", io.BytesIO(data), content_type)
+    except StorageNotConfigured:
+        pass
+    row = PostMedia(post_id=post_id, content_type=content_type, filename=str(payload.get("filename", ""))[:180], alt_text=str(payload.get("alt_text", ""))[:300], data=(b"" if object_key else data), object_key=object_key)
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -677,6 +704,8 @@ def get_post_media(post_id: int, media_id: int, db: Session = Depends(get_db)):
     row = db.get(PostMedia, media_id)
     if not row or row.post_id != post_id:
         raise HTTPException(404, "Media not found")
+    if row.object_key:
+        return RedirectResponse(create_download_url(row.object_key, 300), status_code=307)
     return Response(content=row.data, media_type=row.content_type, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
 
 @router.delete("/posts/{post_id}/media/{media_id}")

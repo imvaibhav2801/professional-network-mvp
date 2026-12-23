@@ -1,12 +1,19 @@
 import re
+import base64
+import binascii
+import io
+import uuid
+from datetime import datetime, timezone
 from urllib.parse import urlparse
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db import get_db
-from app.models import Article, CompanyPage, JobPosting, User, CompanyMember, JobApplication, JobShortlist, ArticleComment, NewsletterSubscription, Profile
+from app.models import Article, CompanyPage, JobPosting, User, CompanyMember, JobApplication, JobShortlist, ArticleComment, NewsletterSubscription, Profile, Notification, JobResume, InterviewSchedule
+
+from app.services.storage import upload_object, create_download_url, StorageNotConfigured
 
 router = APIRouter(prefix="/ecosystem", tags=["company and publishing"])
 
@@ -169,7 +176,9 @@ def apply_to_job(job_id:int,cover_note:str=Query(default="",max_length=3000),use
     if job.poster_id==user.id: raise HTTPException(400,"You cannot apply to your own listing.")
     if db.scalar(select(JobApplication.id).where(JobApplication.job_id==job_id,JobApplication.applicant_id==user.id)): raise HTTPException(409,"You have already applied.")
     row=JobApplication(job_id=job_id,applicant_id=user.id,cover_note=cover_note.strip())
-    db.add(row); db.commit(); db.refresh(row)
+    db.add(row)
+    db.add(Notification(user_id=job.poster_id, kind="job_application", message=f"Someone applied for {job.title[:100]}." ))
+    db.commit(); db.refresh(row)
     return {"id":row.id,"status":row.status,"created_at":row.created_at}
 
 
@@ -196,7 +205,9 @@ def update_application(application_id:int,status:str=Query(...,pattern="^(review
     row=db.get(JobApplication,application_id)
     job=db.get(JobPosting,row.job_id) if row else None
     if not row or not job or job.poster_id!=user.id: raise HTTPException(404,"Application not found.")
-    row.status=status; db.commit()
+    row.status=status
+    db.add(Notification(user_id=row.applicant_id, kind="application_update", message=f"Your application for {job.title[:100]} was marked {status}." ))
+    db.commit()
     return {"id":row.id,"status":row.status}
 
 
@@ -206,7 +217,10 @@ def shortlist_candidate(job_id:int,candidate_id:int,user:User=Depends(get_curren
     if not job or job.poster_id!=user.id: raise HTTPException(403,"Only the job poster can shortlist candidates.")
     if not db.scalar(select(JobApplication.id).where(JobApplication.job_id==job_id,JobApplication.applicant_id==candidate_id)): raise HTTPException(404,"Candidate application not found.")
     row=db.scalar(select(JobShortlist).where(JobShortlist.job_id==job_id,JobShortlist.candidate_id==candidate_id))
-    if not row: db.add(JobShortlist(job_id=job_id,candidate_id=candidate_id,recruiter_id=user.id)); db.commit()
+    if not row:
+        db.add(JobShortlist(job_id=job_id,candidate_id=candidate_id,recruiter_id=user.id))
+        db.add(Notification(user_id=candidate_id, kind="job_shortlist", message=f"You were shortlisted for {job.title[:100]}." ))
+        db.commit()
     return {"shortlisted":True}
 
 
@@ -243,3 +257,86 @@ def unsubscribe_newsletter(article_id:int,user:User=Depends(get_current_user),db
     row=db.scalar(select(NewsletterSubscription).where(NewsletterSubscription.article_id==article_id,NewsletterSubscription.subscriber_id==user.id))
     if row: db.delete(row); db.commit()
     return {"subscribed":False}
+
+
+@router.post("/applications/{application_id}/resume", status_code=201)
+def upload_application_resume(application_id: int, payload: dict = Body(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    application = db.get(JobApplication, application_id)
+    if not application or application.applicant_id != user.id:
+        raise HTTPException(404, "Application not found.")
+    raw = str(payload.get("data_url", ""))
+    match = re.fullmatch(r"data:(application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document);base64,([A-Za-z0-9+/=]+)", raw)
+    if not match or len(raw) > 11_500_000:
+        raise HTTPException(422, "Upload a PDF or DOCX resume under 8 MB.")
+    try:
+        data = base64.b64decode(match.group(2), validate=True)
+    except binascii.Error:
+        raise HTTPException(422, "Resume could not be read.")
+    content_type = match.group(1)
+    valid = data.startswith(b"%PDF-") if content_type == "application/pdf" else data.startswith(b"PK\x03\x04")
+    if not valid or not data or len(data) > 8_000_000:
+        raise HTTPException(422, "The file content does not match a supported PDF or DOCX resume.")
+    try:
+        key = upload_object(f"resumes/{user.id}/{application_id}/{uuid.uuid4().hex}", io.BytesIO(data), content_type)
+    except StorageNotConfigured:
+        raise HTTPException(503, "Resume uploads are temporarily unavailable. Object storage is not configured.")
+    except RuntimeError:
+        raise HTTPException(503, "Resume storage is temporarily unavailable.")
+    old = db.scalar(select(JobResume).where(JobResume.application_id == application_id))
+    if old:
+        from app.services.storage import delete_object
+        try: delete_object(old.object_key)
+        except Exception: pass
+        db.delete(old)
+    filename = str(payload.get("filename", "resume"))[:180]
+    row = JobResume(application_id=application_id, applicant_id=user.id, object_key=key, filename=filename, content_type=content_type, size_bytes=len(data))
+    db.add(row)
+    db.commit()
+    return {"status": "uploaded", "filename": filename, "size_bytes": len(data)}
+
+@router.get("/applications/{application_id}/resume")
+def get_application_resume(application_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    application = db.get(JobApplication, application_id)
+    job = db.get(JobPosting, application.job_id) if application else None
+    if not application or not job or user.id not in {application.applicant_id, job.poster_id}:
+        raise HTTPException(404, "Resume not found.")
+    row = db.scalar(select(JobResume).where(JobResume.application_id == application_id))
+    if not row:
+        raise HTTPException(404, "No resume has been uploaded.")
+    return {"filename": row.filename, "content_type": row.content_type, "download_url": create_download_url(row.object_key, 300), "expires_in": 300}
+
+class InterviewInput(BaseModel):
+    starts_at: datetime
+    duration_minutes: int = Field(default=30, ge=15, le=180)
+    meeting_url: str = Field(default="", max_length=1000)
+    notes: str = Field(default="", max_length=2000)
+
+@router.post("/applications/{application_id}/interviews", status_code=201)
+def schedule_application_interview(application_id: int, payload: InterviewInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    application = db.get(JobApplication, application_id)
+    job = db.get(JobPosting, application.job_id) if application else None
+    if not application or not job or job.poster_id != user.id:
+        raise HTTPException(404, "Application not found.")
+    starts = payload.starts_at if payload.starts_at.tzinfo else payload.starts_at.replace(tzinfo=timezone.utc)
+    starts = starts.astimezone(timezone.utc)
+    if starts < datetime.now(timezone.utc) + __import__("datetime").timedelta(minutes=10):
+        raise HTTPException(422, "Choose an interview time at least 10 minutes in the future.")
+    if payload.meeting_url:
+        parsed = urlparse(payload.meeting_url)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise HTTPException(422, "Meeting URL must be a valid HTTPS link.")
+    row = InterviewSchedule(application_id=application_id, recruiter_id=user.id, candidate_id=application.applicant_id, starts_at=starts, duration_minutes=payload.duration_minutes, meeting_url=payload.meeting_url, notes=payload.notes)
+    db.add(row)
+    db.add(Notification(user_id=application.applicant_id, kind="interview", message=f"An interview for {job.title[:100]} has been scheduled."))
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "starts_at": row.starts_at, "duration_minutes": row.duration_minutes, "meeting_url": row.meeting_url, "status": row.status}
+
+@router.get("/applications/{application_id}/interviews")
+def list_application_interviews(application_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    application = db.get(JobApplication, application_id)
+    job = db.get(JobPosting, application.job_id) if application else None
+    if not application or not job or user.id not in {application.applicant_id, job.poster_id}:
+        raise HTTPException(404, "Application not found.")
+    rows = db.scalars(select(InterviewSchedule).where(InterviewSchedule.application_id == application_id).order_by(InterviewSchedule.starts_at)).all()
+    return [{"id": r.id, "starts_at": r.starts_at, "duration_minutes": r.duration_minutes, "meeting_url": r.meeting_url, "notes": r.notes, "status": r.status} for r in rows]

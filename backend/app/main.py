@@ -4,6 +4,7 @@ from app.core.config import settings
 from sqlalchemy import inspect, text
 from app.db import Base, engine
 from app.api.health import router as health_router
+from app.api.privacy import router as privacy_router
 from app.api.auth import router as auth_router
 from app.api.security import router as security_router
 from app.api.profiles import router as profiles_router
@@ -43,6 +44,12 @@ from app.api.insights import router as insights_router
 from app.api.learning import router as learning_router
 import app.models  # noqa: F401 - registers ORM models with Base.metadata
 
+if settings.sentry_dsn:
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+    sentry_sdk.init(dsn=settings.sentry_dsn, integrations=[FastApiIntegration(), SqlalchemyIntegration()], traces_sample_rate=0.05, send_default_pii=False)
+
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Crosslore professional discovery and collaboration API")
 
 origins = list({settings.frontend_url, "http://localhost:3000", "http://127.0.0.1:3000"})
@@ -56,6 +63,7 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(privacy_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(security_router, prefix=settings.api_v1_prefix)
 app.include_router(profiles_router, prefix=settings.api_v1_prefix)
