@@ -173,6 +173,7 @@ export default function JobsPage() {
   const detail = job && (
     <article className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="text-xl font-semibold tracking-tight">{job.title}</h2>
+      <a href={`/jobs/${job.id}`} className="mt-1 inline-block text-xs font-semibold text-accent-ink underline">Open shareable page</a>
       <p className="mt-1 text-sm font-medium text-soft">{job.company}</p>
       <p className="mt-1 text-xs text-muted">{[job.location, job.workplace_type, job.employment_type].filter(Boolean).join(" · ")} · {posted(job.created_at)}</p>
       <div className="mt-4 flex flex-wrap items-center gap-2">

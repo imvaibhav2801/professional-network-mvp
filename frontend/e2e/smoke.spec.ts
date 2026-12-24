@@ -78,3 +78,23 @@ test("login screen switches to Hindi and keeps working", async ({ page }) => {
   await page.getByRole("button", { name: "दिखाएं" }).click();
   await expect(page.getByRole("button", { name: "छुपाएं" })).toBeVisible();
 });
+
+test("public pages have their own title and private pages are hidden from search engines", async ({ page }) => {
+  await page.goto("/discover");
+  await expect(page).toHaveTitle(/Discover people/);
+  await page.goto("/settings");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});
+
+test("a job that does not exist returns 404", async ({ page }) => {
+  const res = await page.goto("/jobs/99999999");
+  expect(res?.status()).toBe(404);
+});
+
+test("robots.txt and the sitemap are served", async ({ request }) => {
+  const robots = await request.get("/robots.txt");
+  expect(await robots.text()).toContain("Sitemap:");
+  const map = await request.get("/sitemap.xml");
+  expect(map.status()).toBe(200);
+  expect(await map.text()).toContain("/jobs");
+});

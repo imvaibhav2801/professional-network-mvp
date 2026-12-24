@@ -11,6 +11,7 @@ from app.db import get_db
 from app.models import GigRequest, GigResponse, Notification, Profile, User
 from app.services.visibility import blocked_ids
 
+from app.services.textsearch import text_match
 router = APIRouter(prefix="/gigs", tags=["hire a pro"])
 CATEGORIES = ["Design & Creative", "Music & Performing Arts", "Photography & Video", "Events & Hospitality", "Home & Trades", "Business & Admin",
               "Tech & Digital", "Teaching & Coaching", "Health & Wellness", "Writing & Translation", "Other"]
@@ -75,7 +76,7 @@ def list_gigs(q: str = Query(default="", max_length=100), category: str = Query(
     for g in rows:
         if g.poster_id in hidden:
             continue
-        if needle and needle not in f"{g.title} {g.description} {g.category}".lower():
+        if needle and not text_match(needle, f"{g.title} {g.description} {g.category} {g.location}"):
             continue
         if place and place not in g.location.lower():
             continue

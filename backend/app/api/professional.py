@@ -14,6 +14,7 @@ from app.models import (
     ProfileFollow, ProfileRecommendation, ProfileView, SavedPost, SkillEndorsement, User,
 )
 
+from app.services.textsearch import sql_match
 router = APIRouter(prefix="/professional", tags=["professional tools"])
 
 
@@ -185,9 +186,9 @@ class JobInput(BaseModel):
 @router.get("/jobs")
 def list_jobs(q: str | None = Query(default=None, max_length=120), location: str | None = Query(default=None, max_length=120), employment_type: str | None = Query(default=None, max_length=60), limit: int = Query(default=50, ge=1, le=100), db: Session = Depends(get_db)):
     statement = select(JobPosting).where(JobPosting.is_active.is_(True))
-    if q:
-        term = f"%{q.strip()}%"
-        statement = statement.where(or_(JobPosting.title.ilike(term), JobPosting.company.ilike(term), JobPosting.description.ilike(term), JobPosting.skills.ilike(term)))
+    cond = sql_match(q, JobPosting.title, JobPosting.company, JobPosting.description, JobPosting.skills, JobPosting.location)
+    if cond is not None:
+        statement = statement.where(cond)
     if location:
         statement = statement.where(JobPosting.location.ilike(f"%{location.strip()}%"))
     if employment_type:
@@ -233,6 +234,16 @@ def record_profile_view(target_id: int, user: User = Depends(get_current_user), 
         db.add(Notification(user_id=target_id, kind="profile_view", message="A professional viewed your profile."))
         db.commit()
     return {"recorded": True}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: int, db: Session = Depends(get_db)):
+    """One open job, readable without signing in so search engines can index it."""
+    x = db.get(JobPosting, job_id)
+    if not x or not x.is_active:
+        raise HTTPException(404, "This job is no longer open.")
+    return {"id": x.id, "title": x.title, "company": x.company, "location": x.location, "employment_type": x.employment_type, "workplace_type": x.workplace_type,
+            "description": x.description, "skills": json.loads(x.skills or "[]"), "apply_url": x.apply_url, "created_at": x.created_at}
 
 
 @router.get("/analytics/me")

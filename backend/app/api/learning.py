@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.db import get_db
 from app.models import CourseProvider, LearningCourse, CourseCommunity, CourseClick, CoursePartnershipLead, Group, GroupMember, Profile, User
 
+from app.services.textsearch import text_match
 router = APIRouter(prefix="/learn", tags=["Crosslore Learn"])
 
 def safe_url(value: str, required: bool = False) -> str:
@@ -107,8 +108,7 @@ def discover_courses(q: str | None = Query(default=None, max_length=120), catego
     rows = db.execute(stmt.order_by(LearningCourse.created_at.desc()).limit(150)).all()
     result = [course_json(course, provider, db, user.id if user else None) for course, provider in rows]
     if q:
-        term = q.strip().lower()
-        result = [x for x in result if term in " ".join([x["title"], x["summary"], x["category"], x["provider_name"], *x["tags"]]).lower()]
+        result = [x for x in result if text_match(q, " ".join([x["title"], x["summary"], x["category"], x["provider_name"], *x["tags"]]))]
     return result
 
 @router.post("/courses/{course_id}/click")

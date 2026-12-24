@@ -12,6 +12,7 @@ from app.services.visibility import members_only_ids
 from app.services.reputation import award_points, reputation_summary
 from app.schemas.profile import ProfileCreate, ProfileRead
 
+from app.services.textsearch import sql_match
 router = APIRouter(prefix="/profiles", tags=["profiles"])
 
 def serialize(profile: Profile) -> dict:
@@ -75,9 +76,9 @@ def discover_profiles(q: str | None = Query(default=None, max_length=100), indus
         hidden = members_only_ids(db)
         if hidden:
             statement = statement.where(Profile.user_id.not_in(hidden))
-    if q:
-        term = f"%{q.strip()}%"
-        statement = statement.where(or_(Profile.display_name.ilike(term), Profile.headline.ilike(term), Profile.industry.ilike(term), Profile.role.ilike(term), Profile.skills.ilike(term), Profile.interests.ilike(term), Profile.about.ilike(term)))
+    cond = sql_match(q, Profile.display_name, Profile.headline, Profile.industry, Profile.role, Profile.skills, Profile.interests, Profile.about, Profile.location)
+    if cond is not None:
+        statement = statement.where(cond)
     if industry:
         statement = statement.where(Profile.industry.ilike(f"%{industry.strip()}%"))
     return [serialize(p) for p in db.scalars(statement.order_by(Profile.updated_at.desc()).limit(limit)).all()]
