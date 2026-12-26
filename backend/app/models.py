@@ -1101,6 +1101,37 @@ class MentorRate(Base):
     price_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
+class PaymentReceipt(Base):
+    """One numbered receipt per paid payment. Numbers run in sequence within each Indian financial year (April to March)."""
+    __tablename__ = "payment_receipts"
+    __table_args__ = (UniqueConstraint("fy", "seq", name="uq_receipt_fy_seq"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id", ondelete="CASCADE"), unique=True, index=True)
+    fy: Mapped[str] = mapped_column(String(7), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    number: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MentorPayout(Base):
+    """Money Crosslore has paid out to a mentor, recorded by an admin after sending it (UPI or bank transfer)."""
+    __tablename__ = "mentor_payouts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    reference: Mapped[str] = mapped_column(String(120), nullable=False)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MentorPayoutInfo(Base):
+    """Where a mentor wants to be paid. Visible only to the mentor and to admins."""
+    __tablename__ = "mentor_payout_info"
+    mentor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    upi_id: Mapped[str] = mapped_column(String(120), default="")
+
+
 class PrivacyConsent(Base):
     """Append-only record of a member's privacy and optional-processing choices."""
     __tablename__ = "privacy_consents"

@@ -98,3 +98,8 @@ test("robots.txt and the sitemap are served", async ({ request }) => {
   expect(map.status()).toBe(200);
   expect(await map.text()).toContain("/jobs");
 });
+
+test("receipt page asks you to sign in first", async ({ page }) => {
+  await page.goto("/receipt/1");
+  await expect(page.getByText("Sign in to see this receipt.")).toBeVisible();
+});

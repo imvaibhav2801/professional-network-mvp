@@ -6,6 +6,7 @@ import { api, getToken } from "@/lib/api";
 import TwoFactorCard from "@/components/TwoFactorCard";
 import PushToggle from "@/components/PushToggle";
 import { useT } from "@/lib/i18n";
+import PaymentHistory from "@/components/PaymentHistory";
 
 type Settings = { profile_visibility: "public" | "members"; private_mode: boolean; email_notifications: boolean; open_to: string[]; open_note: string; open_to_choices: string[] };
 
@@ -193,6 +194,7 @@ export default function SettingsPage() {
           {blocks.map((b) => <div key={b.user_id} className="flex items-center justify-between text-sm">{b.display_name}<button onClick={() => unblock(b.user_id)} className="rounded-lg border border-line px-3 py-1.5 text-xs">{t("Unblock")}</button></div>)}
           {!blocks.length && <p className="text-sm text-muted">{t("You haven't blocked anyone.")}</p>}
         </Card>}
+        <PaymentHistory />
         {s && <Card title="Your data">
           <button onClick={exportData} className="rounded-lg border border-line px-4 py-2 text-xs font-semibold">{t("Download my data (JSON)")}</button>
           {!del.open ? <button onClick={() => setDel({ ...del, open: true })} className="block text-xs font-semibold text-muted underline">{t("Delete my account")}</button> :

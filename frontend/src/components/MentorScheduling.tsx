@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { API, api, authHeaders } from "@/lib/api";
 import { pay } from "@/lib/razorpay";
+import MentorEarnings from "@/components/MentorEarnings";
 
 type Slot = { id: number; starts_at: string; duration_minutes: number; booked: boolean; price_inr?: number };
 const fmt = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -43,6 +44,7 @@ export function MySlots() {
       <ul className="mt-3 flex flex-wrap gap-2">{slots.map((s) => (
         <li key={s.id} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs ${s.booked ? "border-ink bg-surface-2 font-semibold" : "border-line"}`}>{fmt(s.starts_at)} · {s.duration_minutes} min{s.booked ? " · booked" : <button type="button" aria-label="Remove this time" onClick={() => api(`/engage/my-slots/${s.id}`, { method: "DELETE" }).then(load).catch((x) => setErr(x.message))} className="text-muted hover:text-ink">✕</button>}</li>))}</ul>
       {!slots.length && <p className="mt-3 text-xs text-muted">No open times yet.</p>}
+      <MentorEarnings />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import AdminPayouts from "@/components/AdminPayouts";
 import { useCallback, useEffect, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import { api, getToken } from "@/lib/api";
@@ -60,6 +61,8 @@ export default function AdminPage() {
                 return <td key={i} title={`${w.active} of ${c.size} active${w.partial ? " (week in progress)" : ""}`} className="rounded py-2 font-semibold tabular-nums" style={{ background: `rgba(11,11,11,${0.08 + (w.pct / 100) * 0.82})`, color: w.pct > 45 ? "#fff" : "#0b0b0b", opacity: w.partial ? 0.6 : 1 }}>{w.pct}%</td>; })}</tr>)}</tbody></table></div>
           <p className="mt-4 text-xs text-muted">{ret.definition}</p></section>
       </div>}
+
+      {tab === "payments" && <AdminPayouts />}
 
       {tab === "payments" && led && <section className="mt-5 rounded-2xl border border-line bg-surface p-5">
         <h2 className="font-semibold">Payments</h2>

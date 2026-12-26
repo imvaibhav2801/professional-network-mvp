@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
+    # Shown on receipts. Set the GSTIN only if the business is GST-registered (then receipts say amounts include applicable tax).
+    business_name: str = "Crosslore"
+    business_address: str = ""
+    business_gstin: str = ""
+    # Share of each paid mentor session that Crosslore keeps, in whole percent. 0 means mentors get everything they charge.
+    mentor_fee_percent: int = 0
     redis_url: str = ""
     sentry_dsn: str = ""
     # Optional S3-compatible object storage (AWS S3, Cloudflare R2, or MinIO).

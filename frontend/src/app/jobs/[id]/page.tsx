@@ -49,7 +49,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <main className="mx-auto max-w-2xl px-4 py-10">
         <nav aria-label="Breadcrumb" className="text-xs text-muted"><a href="/jobs" className="hover:underline">Jobs</a> / <span>{j.company}</span></nav>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">{j.title}</h1>
-        <p className="mt-1 text-base font-medium text-soft">{j.company}</p>
+        <p className="mt-1 text-[1rem] font-medium text-soft">{j.company}</p>
         <p className="mt-1 text-sm text-muted">{[j.location, j.workplace_type, j.employment_type].filter(Boolean).join(" · ")} · Posted {posted.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {external && <a href={external} target="_blank" rel="noopener noreferrer nofollow" className="rounded-lg bg-accent-grad px-5 py-2.5 text-sm font-semibold">Apply on the company site</a>}

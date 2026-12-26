@@ -20,7 +20,7 @@ from app.api.deps import get_current_user
 from app.api.scheduling import create_booking
 from app.core.config import settings
 from app.db import get_db
-from app.services import plans
+from app.services import plans, receipts
 from app.models import MentorProfile, MentorRate, MentorSlot, Notification, Payment, Profile, Subscription, User
 
 router = APIRouter(prefix="/payments", tags=["payments"])
@@ -111,7 +111,7 @@ def mentor_order(body: MentorOrderIn, user: User = Depends(get_current_user), db
     rate = db.get(MentorRate, s.mentor_id)
     if not rate or rate.price_inr <= 0:
         raise HTTPException(422, "This session is free. Book it directly.")
-    pay = _new_payment(db, user, "mentor", rate.price_inr, {"slot_id": s.id, "topic": body.topic, "message": body.message}, f"slot-{s.id}")
+    pay = _new_payment(db, user, "mentor", rate.price_inr, {"slot_id": s.id, "mentor_id": s.mentor_id, "topic": body.topic, "message": body.message}, f"slot-{s.id}")
     return _order_out(pay, user, db)
 
 
@@ -153,6 +153,10 @@ def _fulfil(db: Session, order_id: str, payment_id: str) -> Payment:
             db.add(Notification(user_id=pay.user_id, kind="payment", message="Your payment went through but that time was just taken. We will refund you."))
     db.commit()
     db.refresh(pay)
+    try:
+        receipts.issue(db, pay)  # a receipt problem must never undo a payment that already went through
+    except Exception:
+        db.rollback()
     return pay
 
 
@@ -204,7 +208,7 @@ def mine(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(Payment).where(Payment.user_id == user.id, Payment.status != "created").order_by(Payment.id.desc()).limit(30)).all()
     return {"limits": plans.all_limits(db, user.id), "plan": sub.plan if active else "Free", "active_until": sub.active_until.isoformat() if active else None,
             "history": [{"id": p.id, "purpose": p.purpose, "amount": p.amount_paise / 100, "status": p.status,
-                         "paid_at": p.paid_at.isoformat() if p.paid_at else None} for p in rows]}
+                         "paid_at": p.paid_at.isoformat() if p.paid_at else None, "has_receipt": p.status == "paid"} for p in rows]}
 
 
 class RateIn(BaseModel):
