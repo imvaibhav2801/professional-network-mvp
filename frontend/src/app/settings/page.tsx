@@ -32,7 +32,7 @@ function toJpeg(file: File, edge = 256): Promise<string> {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   const { t } = useT();
-  return <section className="rounded-2xl border border-line bg-surface p-5"><h2 className="text-base font-semibold">{t(title)}</h2><div className="mt-3 space-y-3">{children}</div></section>;
+  return <section className="rounded-2xl border border-line bg-surface p-5"><h2 className="text-[1rem] font-semibold">{t(title)}</h2><div className="mt-3 space-y-3">{children}</div></section>;
 }
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
   const { t } = useT();

@@ -14,7 +14,7 @@ export default function InsightsPage() {
     <div className="mx-auto max-w-5xl px-5 py-14">
       <p className="text-sm font-bold uppercase tracking-[.18em] text-muted">Knowledge & perspectives</p>
       <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">Ideas for building meaningful professional connections.</h1>
-      <p className="mt-5 max-w-2xl text-base leading-7 text-muted">Practical, independently written guides from Crosslore on developing your work, finding collaborators and evaluating opportunities. We focus on clear steps, honest expectations and useful questions.</p>
+      <p className="mt-5 max-w-2xl text-[1rem] leading-7 text-muted">Practical, independently written guides from Crosslore on developing your work, finding collaborators and evaluating opportunities. We focus on clear steps, honest expectations and useful questions.</p>
       <div className="mt-12 grid gap-5 md:grid-cols-2">
         {insights.map((item) => <article key={item.slug} className="rounded-2xl border border-[var(--color-line)] p-6">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">{item.category} · {item.readTime}</p>

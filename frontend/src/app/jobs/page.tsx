@@ -260,7 +260,7 @@ export default function JobsPage() {
           <div className="mt-4 space-y-3">
             {posting ? (
               <form onSubmit={publish} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
-                <h2 className="text-base font-semibold sm:col-span-2">Post a job</h2>
+                <h2 className="text-[1rem] font-semibold sm:col-span-2">Post a job</h2>
                 <label className="text-xs font-semibold text-soft">Job title<input required maxLength={180} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={field} /></label>
                 <label className="text-xs font-semibold text-soft">Company<input required maxLength={160} value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} className={field} /></label>
                 <label className="text-xs font-semibold text-soft">Location<input maxLength={160} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="City, or leave empty for Remote" className={field} /></label>

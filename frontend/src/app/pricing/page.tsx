@@ -46,7 +46,7 @@ export default function PricingPage() {
         <div className="relative">
           <span className="inline-flex rounded-full border border-line bg-[#f6f8b4] px-3 py-1 text-xs font-semibold text-ink">Crosslore plans</span>
           <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-tight text-ink sm:text-5xl">The right tools for every kind of ambition.</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-soft">Start with a free professional network. Upgrade when you need deeper insights, more discovery, hiring tools or an organised community.</p>
+          <p className="mx-auto mt-4 max-w-2xl text-[1rem] leading-7 text-soft">Start with a free professional network. Upgrade when you need deeper insights, more discovery, hiring tools or an organised community.</p>
           <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 p-1">
             <button onClick={() => setAnnual(false)} className={`rounded-full px-4 py-2 text-sm font-semibold ${!annual ? "bg-white text-ink shadow-sm" : "text-soft"}`}>Monthly</button>
             <button onClick={() => setAnnual(true)} className={`rounded-full px-4 py-2 text-sm font-semibold ${annual ? "bg-white text-ink shadow-sm" : "text-soft"}`}>Yearly <span className="ml-1 text-[10px] font-bold text-emerald-700">2 months free*</span></button>

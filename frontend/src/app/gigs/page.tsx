@@ -33,7 +33,7 @@ function RespondBox({ g, done }: { g: Gig; done: () => void }) {
 
 function Card({ g, children }: { g: Gig; children?: React.ReactNode }) {
   return <li className="rounded-2xl border border-line bg-surface p-5">
-    <div className="flex items-start justify-between gap-3"><h3 className="text-base font-semibold">{g.title}</h3><span className="shrink-0 text-[11px] text-muted">{ago(g.created_at)}</span></div>
+    <div className="flex items-start justify-between gap-3"><h3 className="text-[1rem] font-semibold">{g.title}</h3><span className="shrink-0 text-[11px] text-muted">{ago(g.created_at)}</span></div>
     <p className="mt-0.5 text-xs text-muted">{g.is_mine ? "You" : <a href={g.poster.profile_id ? `/profile/${g.poster.profile_id}` : "#"} className="font-semibold underline">{g.poster.name}</a>}{g.poster.headline && !g.is_mine ? ` · ${g.poster.headline}` : ""}</p>
     <Chips g={g} />
     <p className="mt-3 whitespace-pre-line text-sm leading-6 text-soft">{g.description}</p>

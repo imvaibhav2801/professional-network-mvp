@@ -28,7 +28,7 @@ export default async function InsightArticle({ params }: { params: Promise<{ slu
       <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{item.title}</h1>
       <p className="mt-6 text-lg leading-8 text-muted">{item.description}</p>
       <div className="mt-10 space-y-9">
-        {item.sections.map(([heading, body]) => <section key={heading}><h2 className="text-2xl font-bold tracking-tight">{heading}</h2><p className="mt-3 text-base leading-8">{body}</p></section>)}
+        {item.sections.map(([heading, body]) => <section key={heading}><h2 className="text-2xl font-bold tracking-tight">{heading}</h2><p className="mt-3 text-[1rem] leading-8 text-soft">{body}</p></section>)}
       </div>
       <aside className="mt-12 rounded-2xl border border-[var(--color-line)] p-6"><h2 className="text-lg font-bold">Put an idea into practice</h2><p className="mt-2 text-sm leading-6 text-muted">Crosslore helps people discover professional perspectives, communities and potential collaborators across disciplines.</p><Link href="/discover" className="mt-4 inline-flex text-sm font-semibold underline underline-offset-4">Explore Crosslore →</Link></aside>
       <p className="mt-8 text-xs leading-6 text-muted">Educational information only. Examples are general and should be adapted to your circumstances. Crosslore does not guarantee employment, client work, competition selection or collaboration outcomes.</p>

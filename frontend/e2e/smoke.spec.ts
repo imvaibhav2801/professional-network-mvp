@@ -103,3 +103,14 @@ test("receipt page asks you to sign in first", async ({ page }) => {
   await page.goto("/receipt/1");
   await expect(page.getByText("Sign in to see this receipt.")).toBeVisible();
 });
+
+test("insight article body text is readable in light and dark", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.addInitScript((t) => localStorage.setItem("crosslore_preferences", JSON.stringify({ appearance: t })), theme);
+    await page.goto("/insights/build-a-professional-portfolio-as-a-student");
+    const para = page.locator("article p, main section p").filter({ hasText: "portfolio" }).first();
+    await expect(para).toBeVisible();
+    const [color, bg] = await para.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).backgroundColor]);
+    expect(color, `${theme}: text must differ from the page background`).not.toBe(bg);
+  }
+});

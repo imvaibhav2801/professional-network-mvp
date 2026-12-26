@@ -31,7 +31,7 @@ export default function ProviderPage() {
       <h2 className="mt-8 text-lg font-bold">{d.courses.length} course{d.courses.length === 1 ? "" : "s"} on Crosslore</h2>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">{d.courses.map((c) => <li key={c.id} className="flex flex-col rounded-2xl border border-line bg-surface p-5">
         <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-soft">{[c.category, c.level, c.format.replace("_", " ")].map((t) => <span key={t} className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 capitalize">{t}</span>)}</div>
-        <h3 className="mt-3 text-base font-semibold">{c.title}</h3>
+        <h3 className="mt-3 text-[1rem] font-semibold">{c.title}</h3>
         <p className="mt-1 line-clamp-3 text-sm text-soft">{c.summary}</p>
         <p className="mt-3 text-xs text-muted">{[c.duration, c.language, c.certificate ? "Certificate" : ""].filter(Boolean).join(" · ")}</p>
         <div className="mt-auto flex items-center justify-between pt-4"><span className="text-sm font-bold">{c.price}{c.price.toLowerCase() !== "free" && ` ${c.currency}`}</span><button type="button" onClick={() => open(c)} className="rounded-lg bg-accent-grad px-4 py-2 text-xs font-semibold text-white">View on {d.provider.name} ↗</button></div>

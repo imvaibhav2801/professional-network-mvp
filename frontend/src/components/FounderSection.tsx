@@ -32,7 +32,7 @@ export default function FounderSection() {
         <div className="mt-12 rounded-[28px] border border-line bg-surface p-6 shadow-[0_10px_30px_rgba(42,62,111,.05)] sm:p-10">
           <p className="text-sm font-semibold text-muted">A little about me</p>
           <h3 className="mt-3 max-w-[560px] text-[30px] font-extrabold leading-[1.1] tracking-[-0.04em] text-ink sm:text-[40px]">Curiosity, technology and the drive to build.</h3>
-          <div className="mt-6 max-w-[68ch] space-y-4 text-base leading-8 text-soft">
+          <div className="mt-6 max-w-[68ch] space-y-4 text-[1rem] leading-8 text-soft">
             <p>I&rsquo;m Vaibhav, a first-year engineering student with a strong interest in technology, entrepreneurship and building solutions to real-world problems. I believe meaningful businesses begin by understanding everyday challenges and finding better ways to solve them.</p>
             <p>Crosslore comes from a simple observation: the person who could unlock your next step is often working in a field you never meet. I&rsquo;m building a place where people from different industries, and students still finding their path, can find each other, exchange knowledge and make something together.</p>
           </div>
@@ -41,7 +41,7 @@ export default function FounderSection() {
             {beliefs.map((b) => (
               <div key={b.title} className="rounded-2xl bg-surface-2 p-5">
                 <Icon name={b.icon} size={22} className="text-accent-ink" />
-                <h4 className="mt-3 text-base font-bold leading-snug text-ink">{b.title}</h4>
+                <h4 className="mt-3 text-[1rem] font-bold leading-snug text-ink">{b.title}</h4>
                 <p className="mt-2 text-sm leading-6 text-soft">{b.text}</p>
               </div>
             ))}
